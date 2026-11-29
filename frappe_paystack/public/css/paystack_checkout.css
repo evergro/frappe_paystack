@@ -205,3 +205,9 @@ html:has(.ev-page--embed), html:has(.ev-page--embed) body { background: transpar
 .ev-option-text small { color: var(--ev-muted); font-size: 12px; }
 .ev-option-tag { font-size: 11px; font-weight: 700; color: var(--ev-muted); white-space: nowrap; }
 .ev-option-note { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ev-bg); color: var(--ev-muted); font-size: 12px; }
+
+/* Editing details */
+.ev-button--ghost { background: #fff; color: var(--ev-green); border: 1px solid var(--ev-line); }
+.ev-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ev-edit-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.ev-edit-actions .ev-button { margin-top: 0; }

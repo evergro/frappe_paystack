@@ -121,9 +121,12 @@ def owner_view(company: str, order: Any) -> dict:
     if not is_payer_owner(customer):
         return {"is_owner": 0, "saved_cards": []}
 
+    from frappe_paystack.utils.payer_details import billing_address_parts
+
     return {
         "is_owner": 1,
         "owner_email": frappe.db.get_value("User", frappe.session.user, "email") or "",
+        "billing_address_parts": billing_address_parts(customer),
         "saved_cards": [saved_card_view(card) for card in usable_authorizations(customer, company)],
     }
 

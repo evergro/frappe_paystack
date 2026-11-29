@@ -42,7 +42,8 @@ from frappe_paystack.utils.payment_request import (
     resolve_payment_entry,
 )
 from frappe_paystack.utils.pos_payment import notify_pos_link_paid
-from frappe_paystack.utils.checkout import is_payer_owner
+from frappe_paystack.utils.checkout import checkout_view, is_payer_owner
+from frappe_paystack.utils.payer_details import save_payer_details
 from frappe_paystack.utils.qr import qr_data_uri
 from frappe_paystack.utils.settlement import SETTLEMENT_EVENTS, process_settlement_webhook_event
 
@@ -974,6 +975,34 @@ def pay_with_saved_card(reference: str, authorization: str) -> str:
 
     charge_log_with_card(log, saved_card, order, frappe.db.get_value("User", frappe.session.user, "email"))
     return log.name
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=HOSTED_CHECKOUT_LIMIT, seconds=HOSTED_CHECKOUT_WINDOW)
+def update_payer_details(
+    reference: str, email: str, mobile: str, address_line1: str, city: str, pincode: str = ""
+) -> dict:
+    """
+    Save the logged-in customer's email, mobile and billing address from the checkout page.
+
+    Returns the details the page shows. A guest only changes the receipt email
+    for one payment, in the page, and never reaches this.
+    """
+    log = payable_log(reference)
+    order = frappe.get_doc(log.linked_doctype, log.linked_docname)
+    customer = order.get("customer")
+    if not is_payer_owner(customer):
+        frappe.throw(_("Log in to change your details."), frappe.PermissionError)
+
+    save_payer_details(customer, email, mobile, address_line1, city, pincode)
+
+    view = checkout_view(log.company, order)
+    return {
+        "email": customer_email(customer),
+        "mobile": view["mobile"],
+        "billing_address": view["billing_address"],
+        "billing_address_parts": view["billing_address_parts"],
+    }
 
 
 def keep_failure_state() -> None:

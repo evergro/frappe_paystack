@@ -322,3 +322,67 @@ describe("a declined saved card from the server", () => {
 		expect(app.feedback.message).toBe("Declined: Do not honour");
 	});
 });
+
+describe("editing details", () => {
+	const DETAILS = "frappe_paystack.api.update_payer_details";
+	const owner = {
+		is_owner: 1,
+		email: "old@example.com",
+		mobile: "0820000000",
+		billing_address: "1 Old Road, Pretoria, 0001",
+		billing_address_parts: { address_line1: "1 Old Road", city: "Pretoria", pincode: "0001" },
+	};
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("lets the logged-in customer change email, mobile and billing address, and shows what was saved", async () => {
+		const app = mount(owner);
+		replies[DETAILS] = {
+			email: "new@example.com",
+			mobile: "0831111111",
+			billing_address: "2 New Street, Johannesburg, 2193",
+			billing_address_parts: { address_line1: "2 New Street", city: "Johannesburg", pincode: "2193" },
+		};
+
+		expect(app.canEdit).toBe(true);
+		app.startEditing();
+		expect(app.details).toEqual({ mobile: "0820000000", address_line1: "1 Old Road", city: "Pretoria", pincode: "0001" });
+		app.email = "new@example.com";
+		app.details = { mobile: "0831111111", address_line1: "2 New Street", city: "Johannesburg", pincode: "2193" };
+		await app.saveDetails();
+
+		const [request] = globalThis.frappe.call.mock.calls.at(-1);
+		expect(request).toEqual({
+			method: DETAILS,
+			args: { reference: "PSLOG-1", email: "new@example.com", mobile: "0831111111", address_line1: "2 New Street", city: "Johannesburg", pincode: "2193" },
+		});
+		expect(app.editing).toBe(false);
+		expect(app.doc.billing_address).toBe("2 New Street, Johannesburg, 2193");
+		expect(app.email).toBe("new@example.com");
+	});
+
+	it("keeps the form open with the reason when saving fails", async () => {
+		const app = mount(owner);
+		rejections[DETAILS] = new Error("Enter your street address and city.");
+
+		app.startEditing();
+		await app.saveDetails();
+
+		expect(app.editing).toBe(true);
+		expect(app.detailsError).toBe("Enter your street address and city.");
+		expect(app.savingDetails).toBe(false);
+	});
+
+	it("a guest with an email on file cannot edit, and one without only types an email", async () => {
+		expect(mount().canEdit).toBe(false);
+
+		const app = mount({ email: "" });
+		expect(app.canEdit).toBe(true);
+		app.startEditing();
+		await app.saveDetails();
+		expect(globalThis.frappe.call).not.toHaveBeenCalledWith(expect.objectContaining({ method: DETAILS }));
+		expect(app.editing).toBe(false);
+	});
+});

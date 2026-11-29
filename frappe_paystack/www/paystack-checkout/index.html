@@ -92,25 +92,50 @@
 							<h2 class="ev-title">{{ _("Your details") }}</h2>
 							<p class="ev-sub">{{ _("For your receipt and service updates") }}</p>
 						</div>
-						<button type="button" class="ss-link" v-if="canPay && needsEmail && !editing" @click="editing = true">{{ _("Edit") }}</button>
+						<button type="button" class="ss-link" v-if="canEdit && !editing" @click="startEditing">{{ _("Edit") }}</button>
 					</div>
 
 					<dl class="ev-details" v-if="!editing">
 						<div v-if="doc.customer_name"><dt>{{ _("Name") }}</dt><dd>[% doc.customer_name %]</dd></div>
-						<div v-if="doc.email"><dt>{{ _("Email") }}</dt><dd>[% doc.email %]</dd></div>
+						<div v-if="email"><dt>{{ _("Email") }}</dt><dd>[% email %]</dd></div>
 						<div v-if="doc.mobile"><dt>{{ _("Mobile") }}</dt><dd>[% doc.mobile %]</dd></div>
 						<div v-if="doc.billing_address"><dt>{{ _("Billing address") }}</dt><dd>[% doc.billing_address %]</dd></div>
 					</dl>
 
-					<div class="ev-edit-fields" v-if="editing">
+					<form class="ev-edit-fields" v-if="editing" @submit.prevent="saveDetails">
 						<label class="ev-field">
-							<span class="ev-label">{{ _("Email for your receipt") }}</span>
+							<span class="ev-label">[% doc.is_owner ? '{{ _("Email") }}' : '{{ _("Email for your receipt") }}' %]</span>
 							<input type="email" class="ev-input" :class="{ 'ev-input--bad': emailTouched && !isEmailValid }"
 								v-model.trim="email" placeholder="you@example.com" autocomplete="email" @blur="emailTouched = true">
 							<span class="ev-hint" v-if="emailTouched && !isEmailValid">{{ _("Enter a valid email address.") }}</span>
 						</label>
-						<button type="button" class="ev-button ev-button--ghost" style="margin-top: 16px;" @click="editing = false">{{ _("Done") }}</button>
-					</div>
+						<template v-if="doc.is_owner">
+							<label class="ev-field">
+								<span class="ev-label">{{ _("Mobile number") }}</span>
+								<input type="tel" class="ev-input" v-model.trim="details.mobile" autocomplete="tel">
+							</label>
+							<label class="ev-field">
+								<span class="ev-label">{{ _("Billing address") }}</span>
+								<input class="ev-input" v-model.trim="details.address_line1" autocomplete="address-line1" required>
+							</label>
+							<div class="ev-field-row">
+								<label class="ev-field">
+									<span class="ev-label">{{ _("City") }}</span>
+									<input class="ev-input" v-model.trim="details.city" autocomplete="address-level2" required>
+								</label>
+								<label class="ev-field">
+									<span class="ev-label">{{ _("Postal code") }}</span>
+									<input class="ev-input" v-model.trim="details.pincode" inputmode="numeric" autocomplete="postal-code">
+								</label>
+							</div>
+						</template>
+						<div class="ev-alert ev-alert--danger" v-if="detailsError" role="alert">[% detailsError %]</div>
+						<div class="ev-edit-actions" v-if="doc.is_owner">
+							<button type="button" class="ev-button ev-button--ghost" @click="editing = false">{{ _("Cancel") }}</button>
+							<button type="submit" class="ev-button" :disabled="savingDetails || !isEmailValid">[% savingDetails ? '{{ _("Saving...") }}' : '{{ _("Save details") }}' %]</button>
+						</div>
+						<button type="button" class="ev-button ev-button--ghost" style="margin-top: 16px;" v-else @click="editing = false">{{ _("Done") }}</button>
+					</form>
 				</section>
 
 				<section class="ev-card" v-if="canPay">

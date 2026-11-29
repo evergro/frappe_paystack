@@ -100,6 +100,9 @@
 				busy: false,
 				feedback: { message: "", tone: "info" },
 				editing: false,
+				details: { mobile: "", address_line1: "", city: "", pincode: "" },
+				savingDetails: false,
+				detailsError: "",
 				// A subscription must keep the card for next month's charge.
 				saveCard: payload.variant === "subscription",
 				// The saved card first, when the logged-in customer has one; else a new card in Paystack's window.
@@ -119,6 +122,11 @@
 		computed: {
 			isSubscription() {
 				return this.doc.variant === "subscription";
+			},
+
+			// The logged-in customer may fix their details; a guest only types a receipt email when none is known.
+			canEdit() {
+				return this.canPay && (Boolean(this.doc.is_owner) || this.needsEmail);
 			},
 
 			usesSavedCard() {
@@ -258,13 +266,54 @@
 				this.openPaystack();
 			},
 
+			startEditing() {
+				const parts = this.doc.billing_address_parts || {};
+				this.details = {
+					mobile: this.doc.mobile || "",
+					address_line1: parts.address_line1 || "",
+					city: parts.city || "",
+					pincode: parts.pincode || "",
+				};
+				this.detailsError = "";
+				this.editing = true;
+			},
+
+			saveDetails() {
+				if (!this.doc.is_owner) {
+					this.editing = false;
+					return;
+				}
+				this.savingDetails = true;
+				this.detailsError = "";
+				// A native promise: the website's frappe.call returns a jQuery one, which has no finally().
+				return Promise.resolve(
+					frappe.call({
+						method: "frappe_paystack.api.update_payer_details",
+						args: Object.assign({ reference: this.doc.reference, email: this.email }, this.details),
+					})
+				)
+					.then((response) => {
+						const saved = (response && response.message) || {};
+						this.doc = Object.assign({}, this.doc, saved);
+						this.email = saved.email || this.email;
+						this.editing = false;
+					})
+					.catch((error) => {
+						this.detailsError = errorMessage(error, __("We could not save your details. Please try again."));
+					})
+					.finally(() => {
+						this.savingDetails = false;
+					});
+			},
+
 			// The server charges the saved card. No Paystack window opens.
 			chargeSavedCard() {
-				return frappe
-					.call({
+				return Promise.resolve(
+					frappe.call({
 						method: "frappe_paystack.api.pay_with_saved_card",
 						args: { reference: this.doc.reference, authorization: this.cardChoice },
 					})
+				)
 					.then(() => this.markPaid())
 					.catch((error) => {
 						this.busy = false;
