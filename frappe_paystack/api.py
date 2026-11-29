@@ -42,6 +42,7 @@ from frappe_paystack.utils.payment_request import (
     resolve_payment_entry,
 )
 from frappe_paystack.utils.pos_payment import notify_pos_link_paid
+from frappe_paystack.utils.checkout import is_payer_owner
 from frappe_paystack.utils.qr import qr_data_uri
 from frappe_paystack.utils.settlement import SETTLEMENT_EVENTS, process_settlement_webhook_event
 
@@ -906,12 +907,23 @@ def charge_saved_card(
         LOG_DOCTYPE,
         checkout_reference(create_payment_link(doctype, docname, amount, doc.get("currency"))),
     )
+    charge_log_with_card(log, saved_card, doc)
+
+    return log.name
+
+
+def charge_log_with_card(log: Any, saved_card: Any, doc: Any, payer_email: Optional[str] = None) -> None:
+    """
+    Charge a saved card for a Payment Log, throwing unless Paystack captured the money.
+
+    Paystack needs an email: the card's, else the customer's, else the payer's.
+    """
     data = log.get_data()
 
     try:
         result = charge_authorization(
             company=log.company,
-            email=saved_card.email or customer_email(doc.get("customer")),
+            email=saved_card.email or customer_email(doc.get("customer")) or payer_email,
             amount=data.get("payment_amount"),
             currency=data.get("currency"),
             reference=log.name,
@@ -934,6 +946,33 @@ def charge_saved_card(
     log.db_set("customer_authorization", saved_card.name, update_modified=False)
     report_charge_outcome(log, result)
 
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=HOSTED_CHECKOUT_LIMIT, seconds=HOSTED_CHECKOUT_WINDOW)
+def pay_with_saved_card(reference: str, authorization: str) -> str:
+    """
+    Charge the logged-in customer's saved card for a checkout link, with no Paystack window.
+
+    The customer, not staff, pays here, so ownership replaces the gateway role.
+    """
+    log = payable_log(reference)
+    # One charge per link at a time: a double tap waits here, then sees the first charge.
+    status, charged_card = frappe.db.get_value(
+        LOG_DOCTYPE, log.name, ["status", "customer_authorization"], for_update=True
+    )
+    if status == "Pending" and charged_card:
+        frappe.throw(_("This payment was already charged to your saved card."))
+
+    order = frappe.get_doc(log.linked_doctype, log.linked_docname)
+    if not is_payer_owner(order.get("customer")):
+        frappe.throw(_("Log in to pay with a saved card."), frappe.PermissionError)
+
+    if not frappe.db.exists(AUTHORIZATION_DOCTYPE, authorization):
+        frappe.throw(_("That saved card can no longer be charged."))
+    saved_card = frappe.get_doc(AUTHORIZATION_DOCTYPE, authorization)
+    check_saved_card(saved_card, order)
+
+    charge_log_with_card(log, saved_card, order, frappe.db.get_value("User", frappe.session.user, "email"))
     return log.name
 
 

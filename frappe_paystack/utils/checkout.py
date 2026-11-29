@@ -90,6 +90,44 @@ def authorise_view(order):
             "consent_text": (f"You agree that {company} will charge your card {today} today, {later} on {when} (the date is a preference and will be confirmed), "
                              f"then {monthly} a month on the 25th until you cancel. Cancelling needs 1 month's notice, by WhatsApp, email or call.")}
 
+def is_payer_owner(customer: Optional[str]) -> bool:
+    """Report whether the logged-in user is a contact of the customer, ERPNext's portal link."""
+    if not customer or frappe.session.user == "Guest":
+        return False
+
+    from erpnext.controllers.website_list_for_contact import get_parents_for_user
+
+    return customer in get_parents_for_user("Customer")
+
+
+def saved_card_view(card: Any) -> dict:
+    """A saved card as the checkout lists it. Never the authorization code."""
+    month, year = str(card.exp_month or ""), str(card.exp_year or "")
+    return {
+        "name": card.name,
+        "brand": str(card.brand or card.card_type or "Card").strip().title(),
+        "last4": card.last4 or "",
+        "expiry": f"{month.zfill(2)}/{year[-2:]}" if month and year else "",
+    }
+
+
+def owner_view(company: str, order: Any) -> dict:
+    """What only the logged-in customer sees: their saved cards and their login email. A guest gets nothing."""
+    from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization.paystack_customer_authorization import (
+        usable_authorizations,
+    )
+
+    customer = order.get("customer")
+    if not is_payer_owner(customer):
+        return {"is_owner": 0, "saved_cards": []}
+
+    return {
+        "is_owner": 1,
+        "owner_email": frappe.db.get_value("User", frappe.session.user, "email") or "",
+        "saved_cards": [saved_card_view(card) for card in usable_authorizations(customer, company)],
+    }
+
+
 def checkout_view(company: str, order: Any) -> dict:
     """Return the customer-facing details the checkout page adds to the amounts."""
     customer = order.get("customer")
@@ -110,4 +148,5 @@ def checkout_view(company: str, order: Any) -> dict:
         "billing_address": address_text(customer, BILLING_ADDRESS_TYPE),
         "service_address": service_address(customer),
         **authorise_view(order),
+        **owner_view(company, order),
     }

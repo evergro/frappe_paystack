@@ -8,6 +8,7 @@ import {
 	load_checkout,
 	make_instance,
 	recorded,
+	rejections,
 	replies,
 } from "./web_stubs.js";
 
@@ -247,5 +248,77 @@ describe("embedded in a portal", () => {
 		const app = mount({ embed: true });
 
 		expect(app.cardChoice).toBe("new");
+	});
+});
+
+describe("saved card for the logged-in customer", () => {
+	const SAVED = "frappe_paystack.api.pay_with_saved_card";
+	const card = { name: "CARD-1", brand: "Visa", last4: "4242", expiry: "08/30" };
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("picks the saved card first and charges it on the server without a popup", async () => {
+		const app = mount({ saved_cards: [card], owner_email: "owner@example.com", email: "" });
+		replies[SAVED] = "PSLOG-1";
+
+		expect(app.cardChoice).toBe("CARD-1");
+		expect(app.email).toBe("owner@example.com");
+		await app.startPayment();
+		await flush();
+
+		const [request] = globalThis.frappe.call.mock.calls.at(-1);
+		expect(request).toEqual({ method: SAVED, args: { reference: "PSLOG-1", authorization: "CARD-1" } });
+		expect(recorded.paystack).toBeNull();
+		expect(app.doc.status).toBe("Processed");
+		expect(app.feedback.tone).toBe("success");
+	});
+
+	it("opens the popup when the customer picks a new card instead", async () => {
+		const app = mount({ saved_cards: [card] });
+		app.cardChoice = "new";
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack.reference).toBe("PSLOG-1");
+	});
+
+	it("shows why a saved card charge failed and lets the customer try again", async () => {
+		const app = mount({ saved_cards: [card] });
+		rejections[SAVED] = new Error("The saved card was declined: Insufficient funds");
+
+		await app.startPayment();
+		await flush();
+
+		expect(app.feedback).toEqual({ message: "The saved card was declined: Insufficient funds", tone: "danger" });
+		expect(app.busy).toBe(false);
+		expect(app.doc.status).toBe("Pending");
+	});
+
+	it("a guest has no saved card and pays with a new card", () => {
+		const app = mount();
+
+		expect(app.cardChoice).toBe("new");
+		expect(app.usesSavedCard).toBe(false);
+	});
+});
+
+describe("a declined saved card from the server", () => {
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("shows the message Frappe sent with the failed call", async () => {
+		const app = mount({ saved_cards: [{ name: "CARD-1", brand: "Visa", last4: "4242", expiry: "" }] });
+		rejections["frappe_paystack.api.pay_with_saved_card"] = {
+			responseJSON: { _server_messages: JSON.stringify([JSON.stringify({ message: "Declined: Do not honour" })]) },
+		};
+
+		await app.startPayment();
+		await flush();
+
+		expect(app.feedback.message).toBe("Declined: Do not honour");
 	});
 });

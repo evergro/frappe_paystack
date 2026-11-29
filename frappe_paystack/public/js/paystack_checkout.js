@@ -74,6 +74,16 @@
 		);
 	}
 
+	// The reason Frappe sent with a failed call, e.g. why a card was declined.
+	function errorMessage(error, fallback) {
+		try {
+			const messages = JSON.parse(error.responseJSON._server_messages);
+			return JSON.parse(messages[0]).message || fallback;
+		} catch (parseError) {
+			return (error && error.message) || fallback;
+		}
+	}
+
 	function reportHeight() {
 		tellParent({ type: "height", height: document.documentElement.scrollHeight });
 	}
@@ -84,14 +94,16 @@
 		data() {
 			return {
 				doc: payload,
-				email: payload.email || "",
+				// A logged-in customer pays as themselves, so their login email is the receipt address.
+				email: payload.email || payload.owner_email || "",
 				emailTouched: false,
 				busy: false,
 				feedback: { message: "", tone: "info" },
 				editing: false,
 				// A subscription must keep the card for next month's charge.
 				saveCard: payload.variant === "subscription",
-				cardChoice: "new",
+				// The saved card first, when the logged-in customer has one; else a new card in Paystack's window.
+				cardChoice: (payload.saved_cards || []).length ? payload.saved_cards[0].name : "new",
 				consent: payload.variant !== "subscription",
 			};
 		},
@@ -107,6 +119,10 @@
 		computed: {
 			isSubscription() {
 				return this.doc.variant === "subscription";
+			},
+
+			usesSavedCard() {
+				return this.cardChoice !== "new";
 			},
 
 			payLabel() { if (this.doc.authorise) { return __("Pay {0} today", [this.doc.today_text]); } return this.isSubscription ? __("Subscribe") : __("Pay {0}", [formatMoney(this.doc.payment_amount, this.doc.currency)]); },
@@ -155,7 +171,7 @@
 			},
 
 			needsEmail() {
-				return !payload.email;
+				return !payload.email && !payload.owner_email;
 			},
 
 			isEmailValid() {
@@ -229,12 +245,41 @@
 					return;
 				}
 
+				if (this.usesSavedCard) {
+					this.chargeSavedCard();
+					return;
+				}
+
 				if (this.doc.checkout_mode === HOSTED_MODE) {
 					this.openHostedCheckout();
 					return;
 				}
 
 				this.openPaystack();
+			},
+
+			// The server charges the saved card. No Paystack window opens.
+			chargeSavedCard() {
+				return frappe
+					.call({
+						method: "frappe_paystack.api.pay_with_saved_card",
+						args: { reference: this.doc.reference, authorization: this.cardChoice },
+					})
+					.then(() => this.markPaid())
+					.catch((error) => {
+						this.busy = false;
+						this.setFeedback(
+							errorMessage(error, __("The payment could not be completed. Please try again.")),
+							"danger"
+						);
+					});
+			},
+
+			markPaid() {
+				this.busy = false;
+				this.doc = Object.assign({}, this.doc, { status: "Processed", is_payable: false });
+				this.setFeedback(__("Payment received. Your receipt will arrive by email shortly."), "success");
+				tellParent({ type: "result", status: "paid", reference: this.doc.reference });
 			},
 
 			fetchStatus() {
@@ -300,16 +345,7 @@
 					},
 					onSuccess() {
 						tellParent({ type: "overlay", open: false });
-						tellParent({ type: "result", status: "paid", reference: self.doc.reference });
-						self.busy = false;
-						self.doc = Object.assign({}, self.doc, {
-							status: "Processed",
-							is_payable: false,
-						});
-						self.setFeedback(
-							__("Payment received. Your receipt will arrive by email shortly."),
-							"success"
-						);
+						self.markPaid();
 					},
 					onCancel() {
 						tellParent({ type: "overlay", open: false });

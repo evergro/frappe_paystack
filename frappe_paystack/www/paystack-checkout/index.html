@@ -118,6 +118,15 @@
 					<p class="ev-sub">{{ _("Choose a saved card or use a new one") }}</p>
 
 					<div class="ev-options" role="radiogroup" aria-label="{{ _('Payment method') }}">
+						<label class="ev-option" v-for="card in doc.saved_cards" :key="card.name" :class="{ 'ev-option--on': cardChoice === card.name }">
+							<input type="radio" :value="card.name" v-model="cardChoice">
+							<span class="ev-option-mark" aria-hidden="true">[% card.brand === 'Visa' ? 'VISA' : card.brand === 'Mastercard' ? 'MC' : card.brand %]</span>
+							<span class="ev-option-text">
+								<strong>&bull;&bull;&bull;&bull; [% card.last4 %]</strong>
+								<small v-if="card.expiry">{{ _("Expires") }} [% card.expiry %]</small>
+							</span>
+							<span class="ev-option-tag">{{ _("Saved card") }}</span>
+						</label>
 						<label class="ev-option" :class="{ 'ev-option--on': cardChoice === 'new' }">
 							<input type="radio" value="new" v-model="cardChoice">
 							<span class="ev-option-mark ev-option-mark--new" aria-hidden="true">+</span>
@@ -129,7 +138,7 @@
 						{{ _("You'll enter your card in Paystack's secure window.") }}
 					</p>
 
-					<label class="ev-check ev-check--box">
+					<label class="ev-check ev-check--box" v-if="!usesSavedCard">
               <input type="checkbox" v-model="saveCard" :disabled="isSubscription">
               <span>
                   {{ _("Save my card details for future payments") }}

@@ -203,4 +203,5 @@ html:has(.ev-page--embed), html:has(.ev-page--embed) body { background: transpar
 .ev-option-mark--new { background: #fff; color: var(--ev-green); border: 1px solid var(--ev-line); font-size: 20px; font-weight: 400; }
 .ev-option-text { flex: 1; display: grid; gap: 2px; font-size: 14px; }
 .ev-option-text small { color: var(--ev-muted); font-size: 12px; }
+.ev-option-tag { font-size: 11px; font-weight: 700; color: var(--ev-muted); white-space: nowrap; }
 .ev-option-note { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ev-bg); color: var(--ev-muted); font-size: 12px; }
