@@ -104,7 +104,8 @@
 				savingDetails: false,
 				detailsError: "",
 				// A subscription must keep the card for next month's charge.
-				saveCard: payload.variant === "subscription",
+				// A card check exists to save the card.
+				saveCard: payload.variant === "subscription" || Boolean(payload.card_check),
 				// The saved card first, when the logged-in customer has one; else a new card in Paystack's window.
 				cardChoice: (payload.saved_cards || []).length ? payload.saved_cards[0].name : "new",
 				consent: payload.variant !== "subscription",
@@ -136,6 +137,7 @@
 			payLabel() { if (this.doc.authorise) { return __("Pay {0} today", [this.doc.today_text]); } return this.isSubscription ? __("Subscribe") : __("Pay {0}", [formatMoney(this.doc.payment_amount, this.doc.currency)]); },
 			heading() {
 				if (this.doc.authorise) return __("Secure your Summer Special");
+				if (this.doc.card_check) return __("Check your new card");
 				return this.isSubscription
 					? __("Complete your subscription")
 					: __("Complete your payment");
@@ -342,7 +344,7 @@
 						args: { reference: this.doc.reference, authorization: this.cardChoice },
 					})
 				)
-					.then(() => this.markPaid())
+					.then(() => this.confirmThenMarkPaid())
 					.catch((error) => {
 						this.busy = false;
 						this.setFeedback(
@@ -350,6 +352,18 @@
 							"danger"
 						);
 					});
+			},
+
+			// Book the payment now instead of waiting for the webhook, then show it paid either way.
+			confirmThenMarkPaid() {
+				return Promise.resolve(
+					frappe.call({
+						method: "frappe_paystack.api.confirm_payment_attempt",
+						args: { reference: this.doc.reference },
+					})
+				)
+					.catch(() => null)
+					.then(() => this.markPaid());
 			},
 
 			markPaid() {
@@ -422,7 +436,7 @@
 					},
 					onSuccess() {
 						tellParent({ type: "overlay", open: false });
-						self.markPaid();
+						self.confirmThenMarkPaid();
 					},
 					onCancel() {
 						tellParent({ type: "overlay", open: false });

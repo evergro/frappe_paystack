@@ -42,7 +42,8 @@ from frappe_paystack.utils.payment_request import (
     resolve_payment_entry,
 )
 from frappe_paystack.utils.pos_payment import notify_pos_link_paid
-from frappe_paystack.utils.attempts import start_attempt, tidy_open_requests
+from frappe_paystack.utils.attempts import last_transaction, settle_paid_attempt, start_attempt, tidy_open_requests
+from frappe_paystack.utils.card_check import is_card_check, make_card_check_link  # noqa: F401 - the portal imports it from here
 from frappe_paystack.utils.checkout import checkout_view, is_payer_owner
 from frappe_paystack.utils.payer_details import save_payer_details
 from frappe_paystack.utils.qr import qr_data_uri
@@ -763,7 +764,7 @@ def record_consent(reference: str, save_card: int = 0, consent: int = 0) -> bool
     Record the buyer's card-saving preference and recurring-payment consent.
     """
     log = payable_log(reference)
-    order = frappe.get_doc(log.linked_doctype, log.linked_docname)
+    order = log.linked_order()
 
     subscription = bool(order.get("subscription"))
     consent_given = cint(consent)
@@ -771,7 +772,8 @@ def record_consent(reference: str, save_card: int = 0, consent: int = 0) -> bool
     if subscription and not consent_given:
         frappe.throw(_("Tick the box to authorise the recurring charge."))
 
-    keep_card = 1 if subscription else cint(save_card)
+    # A subscription is charged again next month, and a card check exists to save the card.
+    keep_card = 1 if subscription or is_card_check(log) else cint(save_card)
 
     values = {
         "save_card": keep_card,
@@ -968,9 +970,11 @@ def pay_with_saved_card(reference: str, authorization: str) -> str:
     The customer, not staff, pays here, so ownership replaces the gateway role.
     """
     log = payable_log(reference)
-    order = frappe.get_doc(log.linked_doctype, log.linked_docname)
+    order = log.linked_order()
     if not is_payer_owner(order.get("customer")):
         frappe.throw(_("Log in to pay with a saved card."), frappe.PermissionError)
+    if is_card_check(log):
+        frappe.throw(_("A card check needs the new card. Enter it in Paystack's window."))
 
     if not frappe.db.exists(AUTHORIZATION_DOCTYPE, authorization):
         frappe.throw(_("That saved card can no longer be charged."))
@@ -1014,7 +1018,7 @@ def update_payer_details(
     for one payment, in the page, and never reaches this.
     """
     log = payable_log(reference)
-    order = frappe.get_doc(log.linked_doctype, log.linked_docname)
+    order = log.linked_order()
     customer = order.get("customer")
     if not is_payer_owner(customer):
         frappe.throw(_("Log in to change your details."), frappe.PermissionError)
@@ -1028,6 +1032,30 @@ def update_payer_details(
         "billing_address": view["billing_address"],
         "billing_address_parts": view["billing_address_parts"],
     }
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep - guest by design; rate limited, POST only
+@rate_limit(limit=HOSTED_CHECKOUT_LIMIT, seconds=HOSTED_CHECKOUT_WINDOW)
+def confirm_payment_attempt(reference: str) -> dict:
+    """
+    Ask Paystack about a link's last attempt and book it now if it was paid.
+
+    The page calls this when Paystack reports success, so the payment and a
+    saved card do not wait for the webhook. The webhook still settles it when
+    this call fails, and a payment is never booked twice.
+    """
+    if not frappe.db.exists(LOG_DOCTYPE, reference):
+        frappe.throw(_("This payment link is no longer available."))
+
+    log = frappe.get_doc(LOG_DOCTYPE, reference)
+    if log.status != "Pending":
+        return {"paid": 1 if log.status in SETTLED_LOG_STATUSES else 0}
+
+    transaction = last_transaction(log)
+    if transaction and transaction.get("status") == "success":
+        settle_paid_attempt(log, transaction)
+        return {"paid": 1}
+    return {"paid": 0}
 
 
 def keep_failure_state() -> None:

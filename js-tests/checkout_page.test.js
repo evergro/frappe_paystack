@@ -215,7 +215,8 @@ describe("embedded in a portal", () => {
 
 		await app.startPayment();
 		await flush();
-		recorded.paystack.onSuccess();
+		await recorded.paystack.onSuccess();
+		await flush();
 
 		expect(posted.map(({ message }) => message.type)).toEqual(["overlay", "overlay", "result"]);
 		expect(posted[0].message.open).toBe(true);
@@ -268,8 +269,8 @@ describe("saved card for the logged-in customer", () => {
 		await app.startPayment();
 		await flush();
 
-		const [request] = globalThis.frappe.call.mock.calls.at(-1);
-		expect(request).toEqual({ method: SAVED, args: { reference: "PSLOG-1", authorization: "CARD-1" } });
+		const requests = globalThis.frappe.call.mock.calls.map(([request]) => request);
+		expect(requests).toContainEqual({ method: SAVED, args: { reference: "PSLOG-1", authorization: "CARD-1" } });
 		expect(recorded.paystack).toBeNull();
 		expect(app.doc.status).toBe("Processed");
 		expect(app.feedback.tone).toBe("success");
@@ -426,5 +427,47 @@ describe("one Paystack reference per attempt", () => {
 		expect(recorded.paystack).toBeNull();
 		expect(app.feedback.message).toMatch(/still being processed/);
 		expect(app.busy).toBe(false);
+	});
+});
+
+describe("a card check and booking at once", () => {
+	const CONFIRM = "frappe_paystack.api.confirm_payment_attempt";
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("saves the card, offers no saved card, and says it is a card check", () => {
+		const app = mount({ card_check: 1, saved_cards: [] });
+
+		expect(app.saveCard).toBe(true);
+		expect(app.cardChoice).toBe("new");
+		expect(app.heading).toBe("Check your new card");
+	});
+
+	it("asks the server to book the payment when Paystack reports success, then shows it paid", async () => {
+		const app = mount();
+		replies[CONFIRM] = { paid: 1 };
+
+		await app.startPayment();
+		await flush();
+		await recorded.paystack.onSuccess();
+		await flush();
+
+		const confirms = globalThis.frappe.call.mock.calls.filter(([request]) => request && request.method === CONFIRM);
+		expect(confirms).toHaveLength(1);
+		expect(app.doc.status).toBe("Processed");
+	});
+
+	it("still shows it paid when booking at once fails, because the webhook books it later", async () => {
+		const app = mount();
+		rejections[CONFIRM] = new Error("offline");
+
+		await app.startPayment();
+		await flush();
+		await recorded.paystack.onSuccess();
+		await flush();
+
+		expect(app.doc.status).toBe("Processed");
 	});
 });

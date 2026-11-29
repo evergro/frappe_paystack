@@ -73,7 +73,9 @@ describe("popup outcomes", () => {
 	it("closes the payment out when the popup reports success", async () => {
 		const { app, options } = await open_popup();
 
+		// The page books the payment with the server first, then shows it paid
 		options.onSuccess();
+		await flush();
 
 		expect(app.busy).toBe(false);
 		expect(app.doc.status).toBe("Processed");

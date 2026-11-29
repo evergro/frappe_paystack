@@ -23,6 +23,7 @@ from frappe_paystack.utils import (
 from frappe_paystack.utils.payment_request import resolve_payment_entry
 from frappe_paystack.utils.reconciliation import SETTLED_PAYSTACK_STATUSES, ReconciliationEngine
 from frappe_paystack.utils.sweep import run_sweep
+from frappe_paystack.utils.card_check import book_customer_advance, card_check_order, is_card_check
 from frappe_paystack.utils.checkout import checkout_view
 
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
@@ -196,6 +197,12 @@ class PaystackPaymentLog(Document):
         if self.status == "Completed":
             return ""
 
+        # A card check bills no document: the customer only has to exist and be enabled.
+        if is_card_check(self):
+            if frappe.db.get_value(self.linked_doctype, self.linked_docname, "disabled") in (None, 1):
+                errors = _("{0}: Customer not found or disabled.").format(error_id)
+            return errors
+
         if frappe.db.exists(self.linked_doctype, {"name": self.linked_docname}):
             doc = frappe.get_doc(self.linked_doctype, self.linked_docname)
             if doc.doctype == POS_INVOICE:
@@ -283,9 +290,15 @@ class PaystackPaymentLog(Document):
             }
         return None
 
+    def linked_order(self) -> Any:
+        """The document being paid, or for a card check the one-line order that stands in for it."""
+        if is_card_check(self):
+            return card_check_order(self)
+        return frappe.get_doc(self.linked_doctype, self.linked_docname)
+
     def get_data(self) -> dict:
         """Return the payment data the public checkout page is allowed to see."""
-        order = frappe.get_doc(self.linked_doctype, self.linked_docname)
+        order = self.linked_order()
         gateway_settings = self.get_payment_public_key() or {}
         customer_name = (
             frappe.db.get_value("Customer", order.customer, "customer_name")
@@ -332,7 +345,7 @@ class PaystackPaymentLog(Document):
     def get_public_data(self) -> dict:
         """Return what the guest checkout page may see: no customer id, document ids or doctypes."""
         data = self.get_data()
-        order = frappe.get_doc(self.linked_doctype, self.linked_docname)
+        order = self.linked_order()
 
         public = {key: data.get(key) for key in PUBLIC_KEYS}
         public.update(checkout_view(self.company, order))
@@ -402,6 +415,10 @@ def create_payment_entry_from_log(payment_log_name: str) -> None:
             settle_payment_request(log)
             return
 
+        if is_card_check(log):
+            settle_card_check(log)
+            return
+
         inv = frappe.get_doc(log.linked_doctype, log.linked_docname)
 
         if inv.doctype in OUTSTANDING_DOCTYPES and flt(inv.outstanding_amount) <= 0:
@@ -463,6 +480,17 @@ def create_payment_entry_from_log(payment_log_name: str) -> None:
         )
     finally:
         frappe.set_user(session_user)  # nosemgrep - restores the caller the job started as
+
+
+def settle_card_check(log: Any) -> None:
+    """Book a paid card check as an advance and complete the log."""
+    settings = log.get_payment_public_key()
+    if not settings:
+        frappe.throw(_("Paystack gateway settings not found for {0}.").format(log.company))
+
+    entry = book_customer_advance(log, settings)
+    log.db_set("payment_entry", entry, update_modified=False)
+    log.db_set("status", "Completed", update_modified=True)
 
 
 def settle_payment_request(log: Any) -> None:

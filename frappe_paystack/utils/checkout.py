@@ -70,6 +70,9 @@ def order_lines(order):
 def document_label(order: Any) -> str:
     """Return the document's number and date, e.g. INV-1048 · 20 June 2025."""
     posted = order.get("posting_date") or order.get("transaction_date")
+    # A card check bills no document, so it has no number to show.
+    if order.doctype == "Customer":
+        return formatdate(getdate(posted), "d MMMM yyyy")
     return f"{order.name} · {formatdate(getdate(posted), 'd MMMM yyyy')}" if posted else order.name
 
 def authorise_view(order):
@@ -121,13 +124,16 @@ def owner_view(company: str, order: Any) -> dict:
     if not is_payer_owner(customer):
         return {"is_owner": 0, "saved_cards": []}
 
+    # A card check is for a new card: offering the saved one would prove nothing.
+    is_card_check = order.doctype == "Customer"
+
     from frappe_paystack.utils.payer_details import billing_address_parts
 
     return {
         "is_owner": 1,
         "owner_email": frappe.db.get_value("User", frappe.session.user, "email") or "",
         "billing_address_parts": billing_address_parts(customer),
-        "saved_cards": [saved_card_view(card) for card in usable_authorizations(customer, company)],
+        "saved_cards": [] if is_card_check else [saved_card_view(card) for card in usable_authorizations(customer, company)],
     }
 
 
@@ -139,6 +145,7 @@ def checkout_view(company: str, order: Any) -> dict:
         "customer_name": customer_name(customer),
         "mobile": (frappe.db.get_value("Customer", customer, "mobile_no") if customer else "") or "",
         "variant": "subscription" if is_subscription(order) else "one_off",
+        "card_check": 1 if order.doctype == "Customer" else 0,
         "description": DOCUMENT_LABELS.get(order.doctype, order.doctype),
         "document_label": document_label(order),
         "lines": order_lines(order),

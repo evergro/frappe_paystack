@@ -31,7 +31,8 @@
 	<article class="ev-wrap" v-cloak>
 		<p class="ev-kicker">{{ _("SECURE CHECKOUT") }}</p>
 		<h1 class="ev-heading">[% heading %]</h1>
-		<p class="ev-intro">{{ _("Review your garden service and choose how you'd like to pay.") }}</p>
+		<p class="ev-intro" v-if="doc.card_check">{{ _("We charge a small amount to prove your new card, then keep it for your invoices.") }}</p>
+		<p class="ev-intro" v-else>{{ _("Review your garden service and choose how you'd like to pay.") }}</p>
 		<section class="ev-banner" v-if="doc.authorise"><small>{{ _("CHARGED TODAY, THEN ON SERVICE DAY") }}</small>
      	<strong>[% doc.today_text %]</strong><em>+ [% doc.later_text %] {{ _("on") }} [% doc.later_date_text %]</em></section>
 		<div class="ev-grid">
@@ -41,7 +42,7 @@
 				<section class="ev-card">
 					<div class="ev-card-head">
 						<div>
-							<h2 class="ev-title">{{ _("Your service") }}</h2>
+							<h2 class="ev-title">[% doc.card_check ? '{{ _("Your card check") }}' : '{{ _("Your service") }}' %]</h2>
 							<p class="ev-sub">[% doc.document_label %]</p>
 						</div>
 						<span class="ev-pill" :class="{ 'ev-pill--campaign': doc.authorise }">[% doc.badge || planBadge %]</span>
@@ -52,7 +53,8 @@
 							<span class="ev-qty">[% line.qty %]</span>
 							<span class="ev-line-text">
 								<strong>[% line.name %]</strong>
-								<small v-if="line.description"><ul class="ev-bullets" v-if="line.bullets && line.bullets.length"><li v-for="b in line.bullets" :key="b">[% b %]</li></ul></small>
+								<small v-if="line.description">[% line.description %]</small>
+								<small v-if="line.bullets && line.bullets.length"><ul class="ev-bullets"><li v-for="b in line.bullets" :key="b">[% b %]</li></ul></small>
 							</span>
 							<span class="ev-line-amount">[% line.amount_text %]</span>
 						</li>
@@ -140,7 +142,7 @@
 
 				<section class="ev-card" v-if="canPay">
 					<h2 class="ev-title">{{ _("Payment method") }}</h2>
-					<p class="ev-sub">{{ _("Choose a saved card or use a new one") }}</p>
+					<p class="ev-sub">[% doc.saved_cards && doc.saved_cards.length ? '{{ _("Choose a saved card or use a new one") }}' : '{{ _("Pay with your card") }}' %]</p>
 
 					<div class="ev-options" role="radiogroup" aria-label="{{ _('Payment method') }}">
 						<label class="ev-option" v-for="card in doc.saved_cards" :key="card.name" :class="{ 'ev-option--on': cardChoice === card.name }">
@@ -163,7 +165,7 @@
 						{{ _("You'll enter your card in Paystack's secure window.") }}
 					</p>
 
-					<label class="ev-check ev-check--box" v-if="!usesSavedCard">
+					<label class="ev-check ev-check--box" v-if="!usesSavedCard && !doc.card_check">
               <input type="checkbox" v-model="saveCard" :disabled="isSubscription">
               <span>
                   {{ _("Save my card details for future payments") }}
@@ -191,7 +193,7 @@
 					<strong>[% doc.company_name %]</strong>
 					{{ _("to charge") }}
 					<strong class="ev-authorization-amount">[% formattedChargeAmount %]</strong>
-					{{ _("for this invoice.") }}
+					[% doc.card_check ? '{{ _("to check your card. It comes off your next invoice.") }}' : '{{ _("for this invoice.") }}' %]
 				</span>
 			</p>
 

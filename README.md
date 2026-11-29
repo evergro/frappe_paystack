@@ -146,6 +146,23 @@ When the logged-in user is a contact of the document's customer (ERPNext's
   the customer's primary Contact and billing Address. A guest can only type a receipt email
   when none is known.
 
+#### Payment attempts
+
+Paystack refuses a reference it has seen, so each attempt on a link gets its own:
+`start_payment_attempt` checks the last one with Paystack first. Paid is booked as the webhook
+would (no second charge), failed or abandoned moves to `<log>-2`, `<log>-3`, and one still
+processing is refused. The log name stays in `metadata.reference`. When Paystack reports success
+the page calls `confirm_payment_attempt`, which books the payment at once instead of waiting for
+the webhook.
+
+#### Card check
+
+`make_card_check_link(customer, company, amount)` opens a checkout that charges a small amount to
+prove a new card and always saves it. Its Payment Log is linked to the Customer, the page shows
+one **Card check** line, and the payment is booked as an unallocated advance Payment Entry to the
+Payment Gateway Account's account (else the Suspense Account). That account must be a ledger,
+not a group.
+
 #### Embedded in a portal
 
 `/paystack-checkout/<log-name>?embed=1` drops the website navbar and footer, so a portal can
