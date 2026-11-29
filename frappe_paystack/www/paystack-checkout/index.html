@@ -3,7 +3,7 @@
 {% block title %}{{ _("Complete Payment") }}{% endblock %}
 
 {% block head_include %}
-<link rel="stylesheet" href="/assets/frappe_paystack/css/paystack_checkout.css?v=5">
+<link rel="stylesheet" href="/assets/frappe_paystack/css/paystack_checkout.css?v={{ style_version }}">
 {% endblock %}
 
 {%- block navbar -%}{%- if not embed -%}{{ super() }}{%- endif -%}{%- endblock -%}
@@ -227,6 +227,6 @@
 <script type="application/json" id="paystack-checkout-data">{{ payload }}</script>
 <script src="/assets/frappe_paystack/js/vue.global.js"></script>
 <script src="https://js.paystack.co/v2/inline.js"></script>
-<script src="/assets/frappe_paystack/js/paystack_checkout.js"></script>
+<script src="/assets/frappe_paystack/js/paystack_checkout.js?v={{ script_version }}"></script>
 {%- endif -%}
 {% endblock %}
