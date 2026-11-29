@@ -3,13 +3,14 @@
 from typing import Any, Optional
 
 import frappe
-
+import html
+import re
 from frappe.utils import flt, formatdate, getdate, strip_html, fmt_money
 
 # ERPNext has no "service" Address type; this is the one a service address is filed under.
 BILLING_ADDRESS_TYPE = "Billing"
 SERVICE_ADDRESS_TYPE = "Shipping"
-
+AUTHORISE_AMOUNT = 1.0
 DOCUMENT_LABELS = {
     "Sales Invoice": "Invoice",
     "Sales Order": "Order",
@@ -25,60 +26,69 @@ def customer_name(customer: Optional[str]) -> str:
     return frappe.db.get_value("Customer", customer, "customer_name") or ""
 
 
-def address_text(customer: Optional[str], address_type: str) -> str:
-    """Return the customer's newest enabled address of a type, as one line."""
+def address_text(customer, address_type=None, preferred_shipping=False):
+    """Newest enabled address of a type, or (preferred_shipping) one marked as the preferred shipping address."""
     if not customer:
         return ""
-
-    names = frappe.get_all(
-        "Dynamic Link",
-        filters={"parenttype": "Address", "link_doctype": "Customer", "link_name": customer},
-        pluck="parent",
-    )
+    names = frappe.get_all("Dynamic Link", filters={"parenttype": "Address", "link_doctype": "Customer", "link_name": customer}, pluck="parent")
     if not names:
         return ""
-
-    rows = frappe.get_all(
-        "Address",
-        filters={"name": ["in", names], "disabled": 0, "address_type": address_type},
-        fields=["address_line1", "city", "pincode"],
-        order_by="modified desc",
-        limit_page_length=1,
-    )
+    filters = {"name": ["in", names], "disabled": 0}
+    if address_type:
+        filters["address_type"] = address_type
+    if preferred_shipping:
+        filters["is_shipping_address"] = 1
+    rows = frappe.get_all("Address", filters=filters, fields=["address_line1", "city", "pincode"], order_by="modified desc", limit_page_length=1)
     if not rows:
         return ""
+    return ", ".join(p for p in (rows[0].address_line1, rows[0].city, rows[0].pincode) if p)
 
-    return ", ".join(part for part in (rows[0].address_line1, rows[0].city, rows[0].pincode) if part)
-
+def service_address(customer):
+    """A Shipping-type address first; else the billing address marked as the preferred shipping address."""
+    return address_text(customer, SERVICE_ADDRESS_TYPE) or address_text(customer, preferred_shipping=True)
+ 
+def bullets(text):
+    """Item description to clean bullet lines: block tags become line breaks, entities such as &amp; are decoded."""
+    text = re.sub(r"(?i)</?(li|div|p|br|ul|ol|h[1-6]|tr)[^>]*>", "\n", text or "")
+    lines = [html.unescape(strip_html(line)).strip(" -\u2022\t") for line in text.splitlines()]
+    return [line for line in lines if line]
 
 def is_subscription(order: Any) -> bool:
     """Report whether the document is an invoice an ERPNext Subscription raised."""
     return bool(order.get("subscription"))
 
 
-def order_lines(order: Any) -> list:
-    """Return the document's items as the customer reads them: name, short note, quantity, amount."""
+def order_lines(order):
     lines = []
     for row in order.get("items") or []:
-        name = row.item_name or row.item_code
-        note = " ".join(strip_html(row.description or "").split())
-        lines.append(
-            {
-                "name": name,
-                "description": "" if note == name else note[:90],
-                "qty": flt(row.qty),
-                "amount": flt(row.amount),
-                "amount_text": fmt_money(flt(row.amount), currency=order.currency),
-            }
-        )
+        name = html.unescape(row.item_name or row.item_code)
+        parts = [b for b in bullets(row.description) if b != name]
+        lines.append({"name": name, "description": parts[0] if len(parts) == 1 else "", "bullets": parts if len(parts) > 1 else [],
+                      "qty": flt(row.qty), "amount": flt(row.amount), "amount_text": fmt_money(flt(row.amount), currency=order.currency)})
     return lines
-
 
 def document_label(order: Any) -> str:
     """Return the document's number and date, e.g. INV-1048 · 20 June 2025."""
     posted = order.get("posting_date") or order.get("transaction_date")
     return f"{order.name} · {formatdate(getdate(posted), 'd MMMM yyyy')}" if posted else order.name
 
+def authorise_view(order):
+    """R1 today, the rest on the service day (the invoice due date), then monthly on the 25th. Summer Special invoices only."""
+    if not (order.get("campaign") and is_subscription(order)):
+        return {}
+    outstanding, total = flt(order.get("outstanding_amount")), flt(order.get("grand_total"))
+    if outstanding <= AUTHORISE_AMOUNT + 0.01 or abs(outstanding - total) > 0.01:
+        return {}
+    cur = order.currency
+    plan = frappe.db.get_value("Subscription Plan Detail", {"parent": order.subscription}, "plan")
+    monthly = fmt_money(flt(frappe.db.get_value("Subscription Plan", plan, "cost")), currency=cur) if plan else ""
+    today, later = fmt_money(AUTHORISE_AMOUNT, currency=cur), fmt_money(flt(outstanding - AUTHORISE_AMOUNT, 2), currency=cur)
+    when = formatdate(getdate(order.due_date), "EEEE d MMMM")
+    company = frappe.db.get_value("Company", order.company, "company_name") or order.company
+    return {"authorise": 1, "badge": frappe.db.get_value("Campaign", order.campaign, "campaign_name") or "Summer Special",
+            "today_text": today, "later_text": later, "later_date_text": when, "monthly_text": monthly,
+            "consent_text": (f"You agree that {company} will charge your card {today} today, {later} on {when} (the date is a preference and will be confirmed), "
+                             f"then {monthly} a month on the 25th until you cancel. Cancelling needs 1 month's notice, by WhatsApp, email or call.")}
 
 def checkout_view(company: str, order: Any) -> dict:
     """Return the customer-facing details the checkout page adds to the amounts."""
@@ -98,5 +108,6 @@ def checkout_view(company: str, order: Any) -> dict:
         "taxes": flt(order.get("total_taxes_and_charges")),
         "taxes_text": fmt_money(flt(order.get("total_taxes_and_charges")), currency=order.currency),
         "billing_address": address_text(customer, BILLING_ADDRESS_TYPE),
-        "service_address": address_text(customer, SERVICE_ADDRESS_TYPE),
+        "service_address": service_address(customer),
+        **authorise_view(order),
     }

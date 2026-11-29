@@ -63,7 +63,7 @@
 		return;
 	}
 
-	Vue.createApp({
+	const app = Vue.createApp({
 		delimiters: ["[%", "%]"],
 
 		data() {
@@ -73,6 +73,7 @@
 				emailTouched: false,
 				busy: false,
 				feedback: { message: "", tone: "info" },
+				editing: false,
 				// A subscription must keep the card for next month's charge.
 				saveCard: payload.variant === "subscription",
 				consent: payload.variant !== "subscription",
@@ -84,12 +85,9 @@
 				return this.doc.variant === "subscription";
 			},
 
-			payLabel() {
-				return this.isSubscription
-					? __("Subscribe")
-					: __("Pay {0}", [formatMoney(this.doc.payment_amount, this.doc.currency)]);
-			},
+			payLabel() { if (this.doc.authorise) { return __("Pay {0} today", [this.doc.today_text]); } return this.isSubscription ? __("Subscribe") : __("Pay {0}", [formatMoney(this.doc.payment_amount, this.doc.currency)]); },
 			heading() {
+				if (this.doc.authorise) return __("Secure your Summer Special");
 				return this.isSubscription
 					? __("Complete your subscription")
 					: __("Complete your payment");
@@ -293,13 +291,15 @@
 						self.busy = false;
 						self.setFeedback(
 							(error && error.message) ||
-								__("The payment could not be completed. Please try again."),
+							__("The payment could not be completed. Please try again."),
 							"danger"
 						);
 					},
 				});
-        
+
 			},
 		},
-	}).mount("#paystack-checkout");
+	});
+
+	app.mount("#paystack-checkout");
 })();

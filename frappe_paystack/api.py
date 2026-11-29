@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from functools import wraps
 from typing import Any, Optional
@@ -6,7 +7,9 @@ from typing import Any, Optional
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import cint, flt, now_datetime
+from frappe.utils import add_days, cint, flt, getdate, now_datetime, nowdate
+
+from erpnext.accounts.doctype.payment_request.payment_request import make_payment_request
 
 from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization import (
     paystack_customer_authorization as authorizations,
@@ -1008,3 +1011,141 @@ def initiate_refund_from_log(
         )
 
     return refund_log.name
+
+
+WA = "27829254447"
+PRICES = {"Basic": (200, 400, 600), "Standard": (300, 500, 700), "Complete": (400, 600, 800)}
+DISCOUNT = 0.25   # free first cut = one of four weekly visits
+AUTH_AMOUNT = 1   # R1 card authorisation, credited to the first invoice
+
+
+def _phone(p):
+    d = re.sub(r"\D", "", p or "")
+    if d.startswith("0"):
+        d = "27" + d[1:]
+    return "+" + d if d else ""
+
+
+def _clean(kw):
+    if kw.get("website"):  # honeypot
+        frappe.throw("Invalid request")
+    name = (kw.get("name") or "").strip()[:140]
+    phone = _phone(kw.get("phone"))
+    email = (kw.get("email") or "").strip().lower()
+    if len(name) < 2 or len(phone) < 11:
+        frappe.throw("Please enter your name and cell number")
+    if email and not re.match(r"^\S+@\S+\.\S+$", email):
+        frappe.throw("Please enter a valid email")
+    return name, phone, email
+
+
+def _lead(kw, name, phone, email):
+    lead = frappe.db.get_value("Lead", {"mobile_no": phone}, "name")
+    doc = frappe.get_doc("Lead", lead) if lead else frappe.new_doc("Lead")
+    doc.lead_name = doc.lead_name or name
+    doc.mobile_no = phone
+    doc.email_id = email or doc.email_id
+    doc.source = doc.source or "Campaign"
+    doc.status = doc.status or "Lead"
+    doc.save(ignore_permissions=True) if lead else doc.insert(ignore_permissions=True)
+    note = "<br>".join(f"<b>{k}:</b> {frappe.utils.escape_html(str(kw.get(k)))}" for k in
+                       ("promo", "stage", "kind", "address", "lat", "lng", "traced_area", "plan", "areas", "layout", "visit_date", "src") if kw.get(k) not in (None, ""))
+    doc.add_comment("Comment", note)
+    return doc
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=10, seconds=60)
+def summer_lead(**kw):
+    """Called at 'Calculate / Get my price' and for the waiting list. Creates or updates a Lead."""
+    try:
+        name, phone, email = _clean(kw)
+        doc = _lead(kw, name, phone, email)
+        if kw.get("kind") == "custom":  # manual price within 2 working hours
+            frappe.get_doc({"doctype": "ToDo", "description": f"Send custom Summer Special price (2h SLA): {name} {phone} - {kw.get('address')}",
+                            "reference_type": "Lead", "reference_name": doc.name, "date": nowdate()}).insert(ignore_permissions=True)
+        return {"ok": True, "lead": doc.name}
+    except frappe.ValidationError as e:
+        return {"ok": False, "message": str(e)}
+
+
+def _price(plan, areas):
+    n = len(set(areas))
+    if plan not in PRICES or n not in (1, 2, 3):
+        frappe.throw("Invalid package")
+    monthly = PRICES[plan][n - 1]
+    first = round(monthly * (1 - DISCOUNT), 2)
+    return monthly, first, round(first - AUTH_AMOUNT, 2)
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=10, seconds=60)
+def summer_start(**kw):
+    """Called at 'Try Evergro'. Creates the Customer, then the R1 authorisation checkout."""
+    try:
+        name, phone, email = _clean(kw)
+        if not kw.get("accepted_terms"):
+            frappe.throw("Please accept the Terms and Conditions")
+        if not email:
+            frappe.throw("Email is required for payment")
+        monthly, first, service_day = _price(kw.get("plan"), kw.get("areas") or [])
+        visit = getdate(kw.get("visit_date"))
+        if visit < getdate(add_days(nowdate(), 1)):
+            frappe.throw("Please choose a later date")
+        lead = _lead(kw, name, phone, email)
+        cust = frappe.db.get_value("Customer", {"mobile_no": phone}, "name")
+        if not cust:
+            c = frappe.get_doc({"doctype": "Customer", "customer_name": name, "customer_type": "Individual",
+                                "mobile_no": phone, "email_id": email}).insert(ignore_permissions=True)
+            cust = c.name
+        lead.add_comment("Comment", f"Checkout started. Monthly R{monthly}, first month R{first}, R{AUTH_AMOUNT} today, R{service_day} on {visit}.")
+        url = _create_authorisation_checkout(customer=cust, plan=kw["plan"], areas=kw["areas"], monthly=monthly,
+                                             first_invoice=first, service_day_amount=service_day, start_date=visit, kw=kw)
+        if url:
+            return {"ok": True, "checkout_url": url}
+        # Fallback until the Paystack hook below is wired: hand over to WhatsApp.
+        msg = (f"Hi Evergro! I want the Summer Special. {name}, {phone}. {kw.get('address')}. "
+               f"Plan {kw['plan']} R{monthly}/month. Preferred first cut {visit}.")
+        return {"ok": True, "whatsapp": msg}
+    except frappe.ValidationError as e:
+        return {"ok": False, "message": str(e)}
+
+
+def _item(label):
+    if not frappe.db.exists("Item", label):
+        frappe.get_doc({"doctype": "Item", "item_code": label, "item_name": label, "item_group": "Services",
+                        "stock_uom": "Nos", "is_stock_item": 0, "is_sales_item": 1}).insert(ignore_permissions=True)
+    return label
+
+
+def _subscription_plan(label, item, monthly):
+    if not frappe.db.exists("Subscription Plan", label):
+        frappe.get_doc({"doctype": "Subscription Plan", "plan_name": label, "item": item, "currency": "ZAR",
+                        "price_determination": "Fixed Rate", "cost": monthly,
+                        "billing_interval": "Month", "billing_interval_count": 1}).insert(ignore_permissions=True)
+    return label
+
+
+def _create_authorisation_checkout(customer, plan, areas, monthly, first_invoice, service_day_amount, start_date, kw):
+    """Subscription (starts on the first cut) + R1 card-verification invoice + Payment Request.
+    Returns the paystack-checkout URL. Needs the Sales Invoice custom fields in INSTALL-AND-PATCHES.txt."""
+    n = len(set(areas))
+    label = f"Lawn Care - {plan} - {n} area{'s' if n > 1 else ''}"
+    sp = _subscription_plan(label, _item(label), monthly)
+
+    sub = frappe.get_doc({"doctype": "Subscription", "party_type": "Customer", "party": customer,
+                          "start_date": start_date, "generate_invoice_at": "Beginning of the current subscription period",
+                          "days_until_due": 0, "submit_invoice": 1, "plans": [{"plan": sp, "qty": 1}]})
+    sub.insert(ignore_permissions=True)
+    sub.add_comment("Comment", f"Summer Special. First month R{first_invoice} after free first cut; R{AUTH_AMOUNT} paid at sign-up; "
+                               f"R{service_day_amount} due on {start_date}. Layout {kw.get('layout')}, areas {areas}.")
+
+    si = frappe.get_doc({"doctype": "Sales Invoice", "customer": customer, "posting_date": nowdate(), "due_date": nowdate(),
+                         "items": [{"item_code": _item("Card verification (credited to first invoice)"), "qty": 1, "rate": AUTH_AMOUNT}],
+                         "custom_authorise_only": 1, "custom_subscription": sub.name,
+                         "custom_service_day_amount": service_day_amount, "custom_service_date": start_date})
+    si.insert(ignore_permissions=True)
+    si.submit()
+
+    pr = make_payment_request(dt="Sales Invoice", dn=si.name, recipient_id=kw.get("email"), submit_doc=1, mute_email=1, return_doc=1)
+    return f"/paystack-checkout?reference={pr.name}"   # CHANGE if your checkout builds its reference differently

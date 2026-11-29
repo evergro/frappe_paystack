@@ -28,7 +28,8 @@
 		<p class="ev-kicker">{{ _("SECURE CHECKOUT") }}</p>
 		<h1 class="ev-heading">[% heading %]</h1>
 		<p class="ev-intro">{{ _("Review your garden service and choose how you'd like to pay.") }}</p>
-
+		<section class="ev-banner" v-if="doc.authorise"><small>{{ _("CHARGED TODAY, THEN ON SERVICE DAY") }}</small>
+     	<strong>[% doc.today_text %]</strong><em>+ [% doc.later_text %] {{ _("on") }} [% doc.later_date_text %]</em></section>
 		<div class="ev-grid">
 
 			<!-- Left: what is being paid for -->
@@ -39,7 +40,7 @@
 							<h2 class="ev-title">{{ _("Your service") }}</h2>
 							<p class="ev-sub">[% doc.document_label %]</p>
 						</div>
-						<span class="ev-pill">[% planBadge %]</span>
+						<span class="ev-pill" :class="{ 'ev-pill--campaign': doc.authorise }">[% doc.badge || planBadge %]</span>
 					</div>
 
 					<ul class="ev-lines" v-if="doc.lines && doc.lines.length">
@@ -47,7 +48,7 @@
 							<span class="ev-qty">[% line.qty %]</span>
 							<span class="ev-line-text">
 								<strong>[% line.name %]</strong>
-								<small v-if="line.description">[% line.description %]</small>
+								<small v-if="line.description"><ul class="ev-bullets" v-if="line.bullets && line.bullets.length"><li v-for="b in line.bullets" :key="b">[% b %]</li></ul></small>
 							</span>
 							<span class="ev-line-amount">[% line.amount_text %]</span>
 						</li>
@@ -59,7 +60,7 @@
 						<div v-if="doc.taxes"><dt>{{ _("Tax") }}</dt><dd>[% doc.taxes_text %]</dd></div>
 					</dl>
 
-					<div class="ev-total">
+					<div class="ev-total"  v-if="!doc.authorise">
 						<div>
 							<strong>{{ _("Total due today") }}</strong>
 							<small v-if="isSubscription">{{ _("Then charged monthly until you cancel") }}</small>
@@ -67,6 +68,10 @@
 						</div>
 						<span class="ev-total-amount">[% formattedChargeAmount %]</span>
 					</div>
+					<div class="ev-pay-split" v-if="doc.authorise">
+	     <div class="ev-pay-row ev-pay-row--today"><span>{{ _("Pay today") }}</span><strong>[% doc.today_text %]</strong></div>
+	     <div class="ev-pay-row ev-pay-row--later"><span>{{ _("On") }} [% doc.later_date_text %]</span><strong>[% doc.later_text %]</strong></div>
+	     <small>{{ _("Then") }} [% doc.monthly_text %] {{ _("a month on the 25th until you cancel") }}</small></div>
 				</section>
 
 				<section class="ev-note" v-if="doc.service_address">
@@ -78,22 +83,30 @@
 			<!-- Right: who is paying, and how -->
 			<div class="ev-col">
 				<section class="ev-card">
-					<h2 class="ev-title">{{ _("Your details") }}</h2>
-					<p class="ev-sub">{{ _("For your receipt and service updates") }}</p>
+					<div class="ev-card-head">
+						<div>
+							<h2 class="ev-title">{{ _("Your details") }}</h2>
+							<p class="ev-sub">{{ _("For your receipt and service updates") }}</p>
+						</div>
+						<button type="button" class="ss-link" v-if="canPay && needsEmail && !editing" @click="editing = true">{{ _("Edit") }}</button>
+					</div>
 
-					<dl class="ev-details">
+					<dl class="ev-details" v-if="!editing">
 						<div v-if="doc.customer_name"><dt>{{ _("Name") }}</dt><dd>[% doc.customer_name %]</dd></div>
 						<div v-if="doc.email"><dt>{{ _("Email") }}</dt><dd>[% doc.email %]</dd></div>
 						<div v-if="doc.mobile"><dt>{{ _("Mobile") }}</dt><dd>[% doc.mobile %]</dd></div>
 						<div v-if="doc.billing_address"><dt>{{ _("Billing address") }}</dt><dd>[% doc.billing_address %]</dd></div>
 					</dl>
 
-					<label class="ev-field" v-if="canPay && needsEmail">
-						<span class="ev-label">{{ _("Email for your receipt") }}</span>
-						<input type="email" class="ev-input" :class="{ 'ev-input--bad': emailTouched && !isEmailValid }"
-							v-model.trim="email" placeholder="you@example.com" autocomplete="email" @blur="emailTouched = true">
-						<span class="ev-hint" v-if="emailTouched && !isEmailValid">{{ _("Enter a valid email address.") }}</span>
-					</label>
+					<div class="ev-edit-fields" v-if="editing">
+						<label class="ev-field">
+							<span class="ev-label">{{ _("Email for your receipt") }}</span>
+							<input type="email" class="ev-input" :class="{ 'ev-input--bad': emailTouched && !isEmailValid }"
+								v-model.trim="email" placeholder="you@example.com" autocomplete="email" @blur="emailTouched = true">
+							<span class="ev-hint" v-if="emailTouched && !isEmailValid">{{ _("Enter a valid email address.") }}</span>
+						</label>
+						<button type="button" class="ev-button ev-button--ghost" style="margin-top: 16px;" @click="editing = false">{{ _("Done") }}</button>
+					</div>
 				</section>
 
 				<section class="ev-card" v-if="canPay">
@@ -114,8 +127,7 @@
           <label class="ev-check" v-if="isSubscription">
               <input type="checkbox" v-model="consent">
               <span>
-                  {{ _("You agree that") }} [% doc.company_name %]
-                  {{ _("will charge your card the amount above now and on a recurring monthly basis until you cancel. You can cancel at any time via WhatsApp, email or call.") }}
+                  [% doc.consent_text || '{{ _("You agree that") }} ' + doc.company_name + ' {{ _("will charge your card the amount above now and on a recurring monthly basis until you cancel. You can cancel at any time via WhatsApp, email or call.") }}' %]
               </span>
           </label>
 
@@ -145,9 +157,12 @@
 				</section>
 
 				<section class="ev-card" v-else>
-					<h2 class="ev-title">[% statusLabel %]</h2>
-					<p class="ev-muted">[% closedReason %]</p>
-					<div class="ev-alert" :class="'ev-alert--' + feedback.tone" v-if="feedback.message">[% feedback.message %]</div>
+					<div class="ev-card--message" style="margin: 0 auto;">
+						<span class="ev-icon" aria-hidden="true" style="background: var(--ev-mint); color: var(--ev-green);">✓</span>
+						<h2 class="ev-title">[% statusLabel %]</h2>
+						<p class="ev-muted">[% closedReason %]</p>
+						<div class="ev-alert" :class="'ev-alert--' + feedback.tone" v-if="feedback.message">[% feedback.message %]</div>
+					</div>
 				</section>
 			</div>
 		</div>
