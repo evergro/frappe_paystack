@@ -386,3 +386,45 @@ describe("editing details", () => {
 		expect(app.editing).toBe(false);
 	});
 });
+
+describe("one Paystack reference per attempt", () => {
+	const ATTEMPT = "frappe_paystack.api.start_payment_attempt";
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("opens the popup with the attempt's reference and keeps the log in the metadata", async () => {
+		const app = mount();
+		replies[ATTEMPT] = { reference: "PSLOG-1-2" };
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack.reference).toBe("PSLOG-1-2");
+		expect(recorded.paystack.metadata.reference).toBe("PSLOG-1");
+	});
+
+	it("shows the payment as received, with no popup, when Paystack already took this link", async () => {
+		const app = mount();
+		replies[ATTEMPT] = { paid: 1 };
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack).toBeNull();
+		expect(app.doc.status).toBe("Processed");
+	});
+
+	it("says why when a payment is still being processed", async () => {
+		const app = mount();
+		rejections[ATTEMPT] = new Error("A payment for this is still being processed. Try again in a few minutes.");
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack).toBeNull();
+		expect(app.feedback.message).toMatch(/still being processed/);
+		expect(app.busy).toBe(false);
+	});
+});

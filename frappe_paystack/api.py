@@ -42,6 +42,7 @@ from frappe_paystack.utils.payment_request import (
     resolve_payment_entry,
 )
 from frappe_paystack.utils.pos_payment import notify_pos_link_paid
+from frappe_paystack.utils.attempts import start_attempt, tidy_open_requests
 from frappe_paystack.utils.checkout import checkout_view, is_payer_owner
 from frappe_paystack.utils.payer_details import save_payer_details
 from frappe_paystack.utils.qr import qr_data_uri
@@ -640,9 +641,10 @@ def get_payable_amount(doc: Any) -> float:
     outstanding_amount when present, converted from the party account's
     currency, else grand_total less advance_paid.
     """
-    outstanding = flt(doc.get("outstanding_amount"))
-    if outstanding:
-        return flt(outstanding / outstanding_rate(doc))
+    # On a submitted invoice outstanding_amount 0 means paid, not unknown. A draft POS Invoice counts
+    # its tender rows as paid before any money moves, so its 0 still falls back to the total.
+    if doc.meta.has_field("outstanding_amount") and (doc.docstatus == 1 or flt(doc.get("outstanding_amount"))):
+        return max(0.0, flt(flt(doc.get("outstanding_amount")) / outstanding_rate(doc)))
 
     return max(0.0, flt(doc.get("grand_total")) - flt(doc.get("advance_paid")))
 
@@ -711,11 +713,18 @@ def make_payment_link_for_owner(doc: Any, amount: Optional[float] = None) -> str
 
     Only for a caller that has checked the session user owns doc. ERPNext's
     make_payment_request asks for create on Payment Request, which a website
-    customer paying their own invoice never has.
+    customer paying their own invoice never has. Returns "" when, after
+    settling payments Paystack already took, nothing is left to pay.
     """
     session_user = frappe.session.user
     try:
         frappe.set_user("Administrator")  # nosemgrep - the caller checked ownership
+        if can_bill_through_payment_request(doc.doctype):
+            tidy_open_requests(doc, amount or get_payable_amount(doc))
+            doc.reload()
+        # Settling what Paystack already took can leave nothing to pay.
+        if get_payable_amount(doc) <= 0:
+            return ""
         return make_payment_link(doc, amount)
     finally:
         frappe.set_user(session_user)  # nosemgrep - restores the customer
@@ -913,7 +922,9 @@ def charge_saved_card(
     return log.name
 
 
-def charge_log_with_card(log: Any, saved_card: Any, doc: Any, payer_email: Optional[str] = None) -> None:
+def charge_log_with_card(
+    log: Any, saved_card: Any, doc: Any, payer_email: Optional[str] = None, reference: Optional[str] = None
+) -> None:
     """
     Charge a saved card for a Payment Log, throwing unless Paystack captured the money.
 
@@ -927,7 +938,7 @@ def charge_log_with_card(log: Any, saved_card: Any, doc: Any, payer_email: Optio
             email=saved_card.email or customer_email(doc.get("customer")) or payer_email,
             amount=data.get("payment_amount"),
             currency=data.get("currency"),
-            reference=log.name,
+            reference=reference or log.name,
             authorization_code=saved_card.get_authorization_code(),
             metadata=checkout_metadata(data, saved_card.email),
             payment_log=log.name,
@@ -957,13 +968,6 @@ def pay_with_saved_card(reference: str, authorization: str) -> str:
     The customer, not staff, pays here, so ownership replaces the gateway role.
     """
     log = payable_log(reference)
-    # One charge per link at a time: a double tap waits here, then sees the first charge.
-    status, charged_card = frappe.db.get_value(
-        LOG_DOCTYPE, log.name, ["status", "customer_authorization"], for_update=True
-    )
-    if status == "Pending" and charged_card:
-        frappe.throw(_("This payment was already charged to your saved card."))
-
     order = frappe.get_doc(log.linked_doctype, log.linked_docname)
     if not is_payer_owner(order.get("customer")):
         frappe.throw(_("Log in to pay with a saved card."), frappe.PermissionError)
@@ -973,8 +977,29 @@ def pay_with_saved_card(reference: str, authorization: str) -> str:
     saved_card = frappe.get_doc(AUTHORIZATION_DOCTYPE, authorization)
     check_saved_card(saved_card, order)
 
-    charge_log_with_card(log, saved_card, order, frappe.db.get_value("User", frappe.session.user, "email"))
+    # One attempt per link at a time: a double tap waits here, then finds the first charge paid.
+    frappe.db.get_value(LOG_DOCTYPE, log.name, "name", for_update=True)
+    attempt = start_attempt(log)
+    if attempt.get("paid"):
+        return log.name
+
+    payer_email = frappe.db.get_value("User", frappe.session.user, "email")
+    charge_log_with_card(log, saved_card, order, payer_email, attempt["reference"])
     return log.name
+
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep - guest by design; rate limited, POST only
+@rate_limit(limit=HOSTED_CHECKOUT_LIMIT, seconds=HOSTED_CHECKOUT_WINDOW)
+def start_payment_attempt(reference: str) -> dict:
+    """
+    Return the Paystack reference for the next popup on a checkout link, or {"paid": 1}.
+
+    See utils/attempts.py: a link whose last attempt Paystack already took is
+    settled instead of charged again.
+    """
+    log = payable_log(reference)
+    frappe.db.get_value(LOG_DOCTYPE, log.name, "name", for_update=True)
+    return start_attempt(log)
 
 
 @frappe.whitelist(methods=["POST"])

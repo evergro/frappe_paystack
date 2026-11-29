@@ -263,7 +263,35 @@
 					return;
 				}
 
-				this.openPaystack();
+				const attempt = await this.startAttempt();
+				if (!attempt) {
+					return;
+				}
+				if (attempt.paid) {
+					this.markPaid();
+					return;
+				}
+				this.openPaystack(attempt.reference);
+			},
+
+			// Paystack refuses a reference it has seen, so every popup gets its own. A link Paystack already
+			// took is settled by the server instead, and paid.
+			startAttempt() {
+				return Promise.resolve(
+					frappe.call({
+						method: "frappe_paystack.api.start_payment_attempt",
+						args: { reference: this.doc.reference },
+					})
+				)
+					.then((response) => (response && response.message) || { reference: this.doc.reference })
+					.catch((error) => {
+						this.busy = false;
+						this.setFeedback(
+							errorMessage(error, __("We could not start the payment. Please try again.")),
+							"danger"
+						);
+						return null;
+					});
 			},
 
 			startEditing() {
@@ -374,7 +402,7 @@
 					});
 			},
 
-			openPaystack() {
+			openPaystack(attemptReference) {
 				const self = this;
 				const popup = new PaystackPop();
 
@@ -386,7 +414,7 @@
 					// Paystack expects the amount in minor units.
 					amount: Math.round(Number(this.doc.payment_amount) * 100),
 					currency: this.doc.currency,
-					reference: this.doc.reference,
+					reference: attemptReference || this.doc.reference,
 					// The webhook finds the Payment Log through metadata.reference.
 					metadata: {
 						reference: this.doc.reference,
