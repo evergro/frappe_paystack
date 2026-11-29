@@ -130,6 +130,35 @@ Mode**:
 The link is re-read server side before charging. An expired link, a settled document or a
 cancelled one is refused.
 
+**Payment method** lists **Add a new card**, which shows a note instead of card fields: the card
+is entered in Paystack's window.
+
+#### For the logged-in customer
+
+When the logged-in user is a contact of the document's customer (ERPNext's
+`get_parents_for_user`), the page also:
+
+- lists their usable saved cards first, with the first one selected. **Pay** with a saved card
+  calls `pay_with_saved_card`, which charges it on the server with no popup. A guest with the
+  link never sees or charges a saved card.
+- fills the receipt email with their login email when the customer has none.
+- lets them **Edit** email, mobile and billing address. `update_payer_details` saves them to
+  the customer's primary Contact and billing Address. A guest can only type a receipt email
+  when none is known.
+
+#### Embedded in a portal
+
+`/paystack-checkout/<log-name>?embed=1` drops the website navbar and footer, so a portal can
+show the page in a same-origin iframe. The page posts `{source: "paystack-checkout", type}`
+messages to its parent: `height` when its height changes, `overlay` (`open: true` or `false`)
+around the Paystack popup so the parent can make the frame fill the screen, and `result`
+(`status: "paid"`) after a payment. Use Inline mode: a Hosted redirect inside the frame is not
+supported.
+
+A portal that has checked the customer owns a document gets its link with
+`make_payment_link_for_owner(doc)`, which runs `make_payment_link` as Administrator because
+ERPNext only lets staff create a Payment Request.
+
 ### Desk buttons
 
 Submitted Sales Invoices, Sales Orders and Dunnings that still owe money get a **Paystack**
