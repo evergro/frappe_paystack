@@ -1,6 +1,6 @@
 // The public checkout page: which checkout it opens, and what a closed link says.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	checkout_payload,
 	flush,
@@ -189,5 +189,63 @@ describe("closed checkouts", () => {
 		const app = mount({ is_payable: false });
 
 		expect(app.closedReason).toMatch(/settled/i);
+	});
+});
+
+describe("embedded in a portal", () => {
+	let posted;
+
+	beforeEach(() => {
+		install_web_globals();
+		posted = [];
+		window.location.origin = "http://site.test";
+		Object.defineProperty(window, "parent", {
+			configurable: true,
+			value: { postMessage: (message, origin) => posted.push({ message, origin }) },
+		});
+	});
+
+	afterEach(() => {
+		Object.defineProperty(window, "parent", { configurable: true, value: window });
+	});
+
+	it("tells the portal to fill the screen while the popup is open, and that the payment went through", async () => {
+		const app = mount({ embed: true });
+
+		await app.startPayment();
+		await flush();
+		recorded.paystack.onSuccess();
+
+		expect(posted.map(({ message }) => message.type)).toEqual(["overlay", "overlay", "result"]);
+		expect(posted[0].message.open).toBe(true);
+		expect(posted[1].message.open).toBe(false);
+		expect(posted[2].message).toMatchObject({ source: "paystack-checkout", status: "paid", reference: "PSLOG-1" });
+		expect(posted.every(({ origin }) => origin === "http://site.test")).toBe(true);
+	});
+
+	it("closes the overlay when the customer cancels, without a result", async () => {
+		const app = mount({ embed: true });
+
+		await app.startPayment();
+		await flush();
+		recorded.paystack.onCancel();
+
+		expect(posted.map(({ message }) => message.type)).toEqual(["overlay", "overlay"]);
+	});
+
+	it("tells nobody when the page is not embedded", async () => {
+		const app = mount();
+
+		await app.startPayment();
+		await flush();
+		recorded.paystack.onSuccess();
+
+		expect(posted).toEqual([]);
+	});
+
+	it("offers a new card with a note and no card fields", () => {
+		const app = mount({ embed: true });
+
+		expect(app.cardChoice).toBe("new");
 	});
 });

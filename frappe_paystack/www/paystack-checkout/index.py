@@ -31,6 +31,8 @@ def get_context(context: dict) -> dict:
     context.title = _("Complete Payment")
     context.reference = None
     context.doc = None
+    # A portal shows the page in a frame: no website navbar or footer, and it reports its height.
+    context.embed = bool(frappe.form_dict.embed)
     # Serialised separately so the template's <script> block embeds JSON.
     context.payload = "null"
 
@@ -39,7 +41,8 @@ def get_context(context: dict) -> dict:
         return context
 
     doc = frappe.get_doc(PAYMENT_LOG, reference)
-    data = doc.get_public_data()   # was doc.get_data()
+    data = doc.get_public_data()
+    data["embed"] = context.embed
 
     context.reference = reference
     context.doc = data

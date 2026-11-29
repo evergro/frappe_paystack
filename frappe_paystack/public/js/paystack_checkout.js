@@ -63,6 +63,21 @@
 		return;
 	}
 
+	// A portal that shows this page in a frame listens for these. Same origin only.
+	function tellParent(message) {
+		if (!payload.embed || window.parent === window) {
+			return;
+		}
+		window.parent.postMessage(
+			Object.assign({ source: "paystack-checkout" }, message),
+			window.location.origin
+		);
+	}
+
+	function reportHeight() {
+		tellParent({ type: "height", height: document.documentElement.scrollHeight });
+	}
+
 	const app = Vue.createApp({
 		delimiters: ["[%", "%]"],
 
@@ -76,8 +91,17 @@
 				editing: false,
 				// A subscription must keep the card for next month's charge.
 				saveCard: payload.variant === "subscription",
+				cardChoice: "new",
 				consent: payload.variant !== "subscription",
 			};
+		},
+
+		mounted() {
+			if (!payload.embed || typeof ResizeObserver === "undefined") {
+				return;
+			}
+			new ResizeObserver(reportHeight).observe(document.documentElement);
+			reportHeight();
 		},
 
 		computed: {
@@ -260,6 +284,8 @@
 				const self = this;
 				const popup = new PaystackPop();
 
+				// The popup fills the frame, so the portal makes the frame fill the screen while it is open.
+				tellParent({ type: "overlay", open: true });
 				popup.newTransaction({
 					key: this.doc.public_key,
 					email: this.email,
@@ -273,6 +299,8 @@
 						email: this.email,
 					},
 					onSuccess() {
+						tellParent({ type: "overlay", open: false });
+						tellParent({ type: "result", status: "paid", reference: self.doc.reference });
 						self.busy = false;
 						self.doc = Object.assign({}, self.doc, {
 							status: "Processed",
@@ -284,10 +312,12 @@
 						);
 					},
 					onCancel() {
+						tellParent({ type: "overlay", open: false });
 						self.busy = false;
 						self.setFeedback(__("Payment cancelled. You can try again."), "warning");
 					},
 					onError(error) {
+						tellParent({ type: "overlay", open: false });
 						self.busy = false;
 						self.setFeedback(
 							(error && error.message) ||

@@ -190,3 +190,17 @@
 	.ev-card{padding:18px}
 	.ev-grid{gap:14px}
 }
+/* In a portal frame: the portal draws the page background and header. */
+.ev-page--embed { padding: 8px 4px 24px; min-height: 0; background: transparent; }
+html:has(.ev-page--embed), html:has(.ev-page--embed) body { background: transparent; }
+
+/* Payment method choices */
+.ev-options { display: grid; gap: 10px; margin-top: 16px; }
+.ev-option { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 14px; border: 1px solid var(--ev-line); border-radius: 16px; background: #fff; cursor: pointer; }
+.ev-option--on { border-color: var(--ev-green); background: var(--ev-mint); box-shadow: 0 0 0 1px var(--ev-green); }
+.ev-option input { accent-color: var(--ev-green); width: 16px; height: 16px; margin: 0; }
+.ev-option-mark { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--ev-green); color: #fff; font-size: 11px; font-weight: 800; }
+.ev-option-mark--new { background: #fff; color: var(--ev-green); border: 1px solid var(--ev-line); font-size: 20px; font-weight: 400; }
+.ev-option-text { flex: 1; display: grid; gap: 2px; font-size: 14px; }
+.ev-option-text small { color: var(--ev-muted); font-size: 12px; }
+.ev-option-note { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ev-bg); color: var(--ev-muted); font-size: 12px; }

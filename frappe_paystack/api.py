@@ -662,6 +662,17 @@ def create_payment_link(
     # The caller must hold read on the document being billed.
     doc.check_permission("read")
 
+    return make_payment_link(doc, amount, currency)
+
+
+def make_payment_link(doc: Any, amount: Optional[float] = None, currency: Optional[str] = None) -> str:
+    """
+    Return a Paystack checkout URL for a document, reusing an open one.
+
+    For callers that have already checked who may pay the document, such as a
+    customer portal that checks the customer owns it.
+    """
+    doctype, docname = doc.doctype, doc.name
     settings = resolve_paystack_settings(getattr(doc, "company", None))
     if not settings:
         frappe.throw(_("Paystack not enabled for {0}").format(getattr(doc, "company", "")))
@@ -690,6 +701,22 @@ def create_payment_link(
 
     reference = log_pending_payment(doc, amount, currency)
     return reference.get_payment_link()
+
+
+def make_payment_link_for_owner(doc: Any, amount: Optional[float] = None) -> str:
+    """
+    Return make_payment_link() run as Administrator.
+
+    Only for a caller that has checked the session user owns doc. ERPNext's
+    make_payment_request asks for create on Payment Request, which a website
+    customer paying their own invoice never has.
+    """
+    session_user = frappe.session.user
+    try:
+        frappe.set_user("Administrator")  # nosemgrep - the caller checked ownership
+        return make_payment_link(doc, amount)
+    finally:
+        frappe.set_user(session_user)  # nosemgrep - restores the customer
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep - guest by design; the hash-named log is the only reference

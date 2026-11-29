@@ -6,8 +6,12 @@
 <link rel="stylesheet" href="/assets/frappe_paystack/css/paystack_checkout.css?v=5">
 {% endblock %}
 
+{%- block navbar -%}{%- if not embed -%}{{ super() }}{%- endif -%}{%- endblock -%}
+{%- block footer -%}{%- if not embed -%}{{ super() }}{%- endif -%}{%- endblock -%}
+{% block content %}{% if embed %}{{ self.page_content() }}{% else %}{{ super() }}{% endif %}{% endblock %}
+
 {% block page_content %}
-<div id="paystack-checkout" class="ev-page">
+<div id="paystack-checkout" class="ev-page{% if embed %} ev-page--embed{% endif %}">
 
 	{%- if not reference or not doc -%}
 	<section class="ev-card ev-card--message">
@@ -111,7 +115,19 @@
 
 				<section class="ev-card" v-if="canPay">
 					<h2 class="ev-title">{{ _("Payment method") }}</h2>
-					<p class="ev-sub">{{ _("Pay by card. You'll enter your card details securely on the next step.") }}</p>
+					<p class="ev-sub">{{ _("Choose a saved card or use a new one") }}</p>
+
+					<div class="ev-options" role="radiogroup" aria-label="{{ _('Payment method') }}">
+						<label class="ev-option" :class="{ 'ev-option--on': cardChoice === 'new' }">
+							<input type="radio" value="new" v-model="cardChoice">
+							<span class="ev-option-mark ev-option-mark--new" aria-hidden="true">+</span>
+							<span class="ev-option-text"><strong>{{ _("Add a new card") }}</strong></span>
+						</label>
+					</div>
+					<p class="ev-option-note" v-if="cardChoice === 'new'">
+						<i class="fa fa-lock" aria-hidden="true"></i>
+						{{ _("You'll enter your card in Paystack's secure window.") }}
+					</p>
 
 					<label class="ev-check ev-check--box">
               <input type="checkbox" v-model="saveCard" :disabled="isSubscription">
