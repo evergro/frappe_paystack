@@ -1,6 +1,6 @@
 # 006 Charge only with consent, and every invoice emails
 
-Status: In progress.
+Status: Built on `feat/006-consent-and-invoice-emails`, merged into `version-15` with one commit. Waits for the owner's push and deploy. Not yet checked: a real auto-charge at 12:00 (dev has no consented test card).
 
 ## Problem
 
@@ -121,3 +121,100 @@ Build: README Customer emails and Subscriptions sections, ARCHITECTURE, change l
 ## Progress
 
 - 2026-12-01: Spec written.
+- 2026-12-01: Phase 1 done (`c3c8b3c`). Consent fields on the authorization, `capture_authorization` copies them (`apply_consent`), `usable_authorizations(has_recurring_consent=True)` for collection, patch `backfill_authorization_consent` (logic in `utils/authorization_consent.py`). Changed from the plan: the patch rule is per customer (all captured card-saving logs must carry consent) because a log does not say which card it saved, so a card cannot be matched to a log. On `evergro.local` the patch ran and found no consenting logs (78 cards, none consented).
+- 2026-12-01: Phase 2 done (`3247f95`). Cron `0 12 * * *` in `hooks.py`; after `bench migrate` Scheduled Job Type shows Cron `0 12 * * *` on `evergro.local` and `test-paystack.local` (Frappe's job sync updates the existing row by method, so no patch was needed). Production's timezone is Africa/Johannesburg (read only). Also added three stale patches to `LATER_PATCHES` in `test_migration.py` (two were already failing for the same reason).
+- 2026-12-01: Phases 3 and 4 built together (`214c5cd`) because the card notice and the plain invoice share one layout, `invoice_layout.html`. Changed from the plan: `get_email_kind` in `customer_emails.py` decides the email for every document (replacing the yes/no `is_payment_request_email_due`, which stays as `kind == payment link`); a commercial customer is also excluded from auto-charge in `collectable_card`, so a commercial customer with a consented card never gets charged without a notice. The plain invoice uses the same subject as the link email (`Your invoice from <company> | <invoice>`; the old Notification had `Evergro Landscapers` and a capital I) and the default outgoing account.
+- 2026-12-01: Tests on `test-paystack.local`: `test_invoice_emails` 26 pass, `test_consent_backfill` 6 pass, `test_customer_emails` 24 pass, `test_migration` 1 failure (`remove_all_unpaid_links`, there before this spec). `test_subscription` (34 tests) and `test_saved_cards` (49) show the same errors as before this spec (3 errors and 1 failure; 9 errors): the test site has no gateway secret key for tests that charge a card. I checked each by stashing my work and getting the same counts. The charge path itself is therefore not exercised by a passing test on dev. `test_payment_gateway` (3 errors) and `test_stale_links` (8 errors) also match the baseline.
+- 2026-12-01: Rendered on `evergro.local` for invoice `ACC-SINV-2026-00213` (a subscription invoice, R619.00), read only. The header and footer (Evergro logo, signature, address, social links) are the same in all three and left out. The sample's due date is in the past; a real notice shows the next 12:00.
+
+**Email 1, the payment link (unchanged wording):**
+
+```
+Professional Landscaping and Lawn Care
+Invoice 📄
+Dear E2E Other Customer,
+Thank you for choosing Evergro Landscapers for your landscaping needs. Please find your invoice below.
+Invoice Summary
+Invoice Number: ACC-SINV-2026-00213
+Invoice Date: 29-11-2026
+Subscription: ACC-SUB-2026-00010
+Amount Due: R619.00
+Due Date: 30-11-2026
+Services Rendered
+Item
+Amount
+Garden Care
+R619.35
+TOTAL
+R619.35
+💳 Secure Payment
+Click below to open the secure checkout and complete your payment.
+PAY NOW [https://erp.landscapers.evergro.co.za/paystack-checkout/EXAMPLE]
+Secure online payment. If you have already paid, please ignore this email.
+📎 Your detailed invoice is attached to this email as a PDF
+Questions About Your Invoice?
+WhatsApp: 082 925 4447 [https://wa.me/27829254447]
+Email: hello@landscapers.evergro.co.za [mailto:hello@landscapers.evergro.co.za]
+Terms & Conditions: Payment is due by the date specified. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days may incur a 10% late fee.
+Thank you for your continued trust in Evergro Landscapers. We appreciate your business! 🌱
+```
+
+**Email 2, the card notice:**
+
+```
+Professional Landscaping and Lawn Care
+Invoice 📄
+Dear E2E Other Customer,
+Thank you for choosing Evergro Landscapers for your lawn and garden maintenance. Please find your invoice below.
+There is nothing for you to pay by hand: we will charge your card for this invoice.
+Invoice Summary
+Invoice Number: ACC-SINV-2026-00213
+Invoice Date: 29-11-2026
+Subscription: ACC-SUB-2026-00010
+Amount Due: R619.00
+Due Date: 30-11-2026
+Services Rendered
+Item
+Amount
+Garden Care
+R619.35
+TOTAL
+R619.35
+💳 Automatic Card Payment
+Your Visa card ending 4081 will be charged R619.00 on 30-11-2026 at 12:00.
+Want us to use a different card, or have a question about this charge? Please contact us before then, using the details below.
+📎 Your detailed invoice is attached to this email as a PDF
+Questions About Your Invoice?
+WhatsApp: 082 925 4447 [https://wa.me/27829254447]
+Email: hello@landscapers.evergro.co.za [mailto:hello@landscapers.evergro.co.za]
+Terms & Conditions: Your card is charged on the date shown above. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days may incur a 10% late fee.
+Thank you for your continued trust in Evergro Landscapers. We appreciate your business! 🌱
+```
+
+**Email 3, the plain invoice for Commercial customers:**
+
+```
+Professional Landscaping and Lawn Care
+Invoice 📄
+Dear E2E Other Customer,
+Thank you for choosing Evergro Landscapers for your landscaping needs. Please find your invoice below.
+Invoice Summary
+Invoice Number: ACC-SINV-2026-00213
+Invoice Date: 29-11-2026
+Subscription: ACC-SUB-2026-00010
+Amount Due: R619.00
+Due Date: 30-11-2026
+Services Rendered
+Item
+Amount
+Garden Care
+R619.35
+TOTAL
+R619.35
+📎 Your detailed invoice is attached to this email as a PDF
+Questions About Your Invoice?
+WhatsApp: 082 925 4447 [https://wa.me/27829254447]
+Email: hello@landscapers.evergro.co.za [mailto:hello@landscapers.evergro.co.za]
+Terms & Conditions: Payment is due by the date specified via EFT – please use your invoice number as reference. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days may incur a 10% late fee.
+Thank you for your continued trust in Evergro Landscapers. We appreciate your business! 🌱
+```
