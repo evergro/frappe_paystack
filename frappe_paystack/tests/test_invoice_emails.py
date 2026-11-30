@@ -1,5 +1,6 @@
 """Which email each customer kind gets, and the card notice and plain invoice themselves (spec 006)."""
 
+import re
 from datetime import datetime
 from unittest.mock import patch
 
@@ -7,6 +8,7 @@ import frappe
 from frappe.utils import add_days, today
 
 from frappe_paystack.tests import test_customer_emails as base
+from frappe_paystack.tests.test_base import BaseTestCase
 from frappe_paystack.tests.factories import (
     TEST_COMPANY,
     TEST_CUSTOMER,
@@ -30,6 +32,26 @@ from frappe_paystack.utils.subscription import collectable_card
 
 COMMERCIAL_GROUP = "_Test Paystack Commercial"
 COMMERCIAL_CHILD_GROUP = "_Test Paystack Commercial Child"
+BACKGROUND_COLOUR = re.compile(r"background-color:\s*(#[0-9a-fA-F]{3,6});")
+EMAIL_TEMPLATES = (
+    "payment_request_message",
+    "payment_received",
+    "invoice_layout",
+    "invoice_card_notice",
+    "invoice_plain",
+)
+
+
+def get_backgrounds_without_gradient(html: str) -> list[str]:
+    """Colours drawn as a plain background-color, which Gmail's dark mode recolours."""
+    missing = []
+    for match in BACKGROUND_COLOUR.finditer(html):
+        gradient = f"background-image: linear-gradient({match[1]}, {match[1]});"
+        if not html[match.end() :].lstrip().startswith(gradient):
+            missing.append(match[1])
+    return missing
+
+
 AUTHORIZATION_CODE = "AUTH_secret_code_9876"
 SENDMAIL = "frappe_paystack.utils.invoice_emails.frappe.sendmail"
 ATTACH_PRINT = "frappe_paystack.utils.invoice_emails.frappe.attach_print"
@@ -163,6 +185,10 @@ class TestCardNotice(InvoiceEmailTestCase):
         self.give_card(consent=True)
         self.message = render_invoice_email(self.subscription_invoice(), CARD_NOTICE)
 
+    def test_brand_colours_carry_a_gradient_for_gmail_dark_mode(self):
+        self.assertIn("background-image: linear-gradient(#fff9d9, #fff9d9)", self.message)
+        self.assertEqual(get_backgrounds_without_gradient(self.message), [])
+
     def test_it_names_the_card_the_amount_and_when(self):
         self.assertIn("Visa card ending 4081", self.message)
         self.assertIn("R1,000.00", self.message)
@@ -217,6 +243,10 @@ class TestPlainInvoice(InvoiceEmailTestCase):
         self.make_commercial()
         self.doc = frappe.get_doc("Sales Invoice", self.invoice)
         self.message = render_invoice_email(self.doc, PLAIN_INVOICE)
+
+    def test_brand_colours_carry_a_gradient_for_gmail_dark_mode(self):
+        self.assertIn("background-image: linear-gradient(#073b24, #073b24)", self.message)
+        self.assertEqual(get_backgrounds_without_gradient(self.message), [])
 
     def test_it_asks_for_an_eft_with_the_invoice_number(self):
         self.assertIn("via EFT", self.message)
@@ -281,3 +311,12 @@ class TestCardNoticeIsSent(InvoiceEmailTestCase):
         self.assertEqual(kwargs["attachments"], [PDF])
         self.assertIn("Automatic Card Payment", kwargs["message"])
         self.assertEqual(self.requests_for("Sales Invoice", self.invoice), [])
+
+
+class TestEmailTemplatesInDarkMode(BaseTestCase):
+    def test_every_background_colour_has_a_matching_gradient(self):
+        """The payment request, receipt and invoice templates, as staff paste them into Desk."""
+        for name in EMAIL_TEMPLATES:
+            path = frappe.get_app_path("frappe_paystack", "templates", "emails", f"{name}.html")
+            html = frappe.read_file(path)
+            self.assertEqual(get_backgrounds_without_gradient(html), [], name)

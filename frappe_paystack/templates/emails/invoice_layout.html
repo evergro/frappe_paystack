@@ -8,16 +8,16 @@
 {% set amount_due = doc.outstanding_amount %}
 {% set is_subscription = doc.get("subscription") %}
 
-<table border="0" width="100%" cellspacing="0" cellpadding="0" style="font-family: Verdana, Geneva, sans-serif; background-color: #f4f7f3;">
+<table border="0" width="100%" cellspacing="0" cellpadding="0" style="font-family: Verdana, Geneva, sans-serif; background-color: #f4f7f3; background-image: linear-gradient(#f4f7f3, #f4f7f3);">
   <tbody>
     <tr>
       <td align="center" style="padding-top: 30px;">
-        <table border="0" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff;">
+        <table border="0" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; background-image: linear-gradient(#ffffff, #ffffff);">
           <tbody>
 
             <!-- HEADER -->
             <tr>
-              <td style="background-color: #073b24; padding: 20px 40px; border-radius: 12px 12px 0 0;">
+              <td style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 20px 40px; border-radius: 12px 12px 0 0;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
@@ -29,12 +29,12 @@
               </td>
             </tr>
             <tr>
-              <td style="background-color: #073b24; padding: 0 40px 20px 40px; text-align: center;">
+              <td style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 0 40px 20px 40px; text-align: center;">
                 <p style="color: #8bc53f; margin: 0; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; font-weight: bold;">Professional Landscaping and Lawn Care</p>
               </td>
             </tr>
             <tr>
-              <td style="background-color: #e5d403; height: 5px;">&nbsp;</td>
+              <td style="background-color: #e5d403; background-image: linear-gradient(#e5d403, #e5d403); height: 5px;">&nbsp;</td>
             </tr>
 
             <!-- TITLE + INTRO -->
@@ -52,7 +52,7 @@
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #f0f7ee; border-left: 5px solid #073b24; padding: 20px 25px; border-radius: 0 8px 8px 0;">
+                      <td style="background-color: #f0f7ee; background-image: linear-gradient(#f0f7ee, #f0f7ee); border-left: 5px solid #073b24; padding: 20px 25px; border-radius: 0 8px 8px 0;">
                         <table border="0" width="100%" cellspacing="0" cellpadding="0">
                           <tbody>
                             <tr>
@@ -97,7 +97,7 @@
                 <h2 style="color: #073b24; margin: 0 0 15px 0; font-size: 18px; font-weight: bold;">Services Rendered</h2>
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
-                    <tr style="background-color: #f9f9f9; border-bottom: 2px solid #073b24;">
+                    <tr style="background-color: #f9f9f9; background-image: linear-gradient(#f9f9f9, #f9f9f9); border-bottom: 2px solid #073b24;">
                       <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Item</td>
                       <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; text-align: right;">Amount</td>
                     </tr>
@@ -113,7 +113,7 @@
                       <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px; text-align: right;">-R{{ "{:,.2f}".format(doc.discount_amount) }}</td>
                     </tr>
                     {% endif %}
-                    <tr style="background-color: #f0f7ee;">
+                    <tr style="background-color: #f0f7ee; background-image: linear-gradient(#f0f7ee, #f0f7ee);">
                       <td style="padding: 12px 15px; color: #073b24; font-size: 14px; font-weight: bold;">TOTAL</td>
                       <td style="padding: 12px 15px; color: #073b24; font-size: 18px; font-weight: bold; text-align: right;">R{{ "{:,.2f}".format(doc.grand_total) }}</td>
                     </tr>
@@ -131,7 +131,7 @@
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #e8f5e9; border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
+                      <td style="background-color: #e8f5e9; background-image: linear-gradient(#e8f5e9, #e8f5e9); border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
                         <p style="color: #2e7d32; font-size: 14px; margin: 0;"><strong>&#128206; Your detailed invoice is attached to this email as a PDF</strong></p>
                       </td>
                     </tr>
@@ -167,7 +167,7 @@
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #f5f5f5; padding: 15px 20px; border-radius: 8px; text-align: left;">
+                      <td style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); padding: 15px 20px; border-radius: 8px; text-align: left;">
                         <p style="color: #666666; font-size: 11px; line-height: 1.7; margin: 0;"><strong>Terms &amp; Conditions:</strong> {% block terms %}{% endblock %}</p>
                       </td>
                     </tr>
@@ -193,17 +193,17 @@
   <tbody>
     <tr>
       <td align="center" style="padding-bottom: 30px;">
-        <table border="0" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff;">
+        <table border="0" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; background-image: linear-gradient(#ffffff, #ffffff);">
           <tbody>
             <tr>
               <td style="padding: 10px 40px 25px 40px; text-align: left;">
                 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 15px 0;">Warm regards,</p>
-                <div style="background-color: #f5f5f5; border-radius: 10px; border-left: 4px solid #073b24; padding: 20px;">
+                <div style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); border-radius: 10px; border-left: 4px solid #073b24; padding: 20px;">
                   <table border="0" width="100%" cellspacing="0" cellpadding="0">
                     <tbody>
                       <tr>
                         <td width="65" valign="top">
-                          <div style="width: 55px; height: 55px; background-color: #073b24; border-radius: 50%; text-align: center; line-height: 55px; color: #ffffff; font-size: 20px; font-weight: bold;">EL</div>
+                          <div style="width: 55px; height: 55px; background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); border-radius: 50%; text-align: center; line-height: 55px; color: #ffffff; font-size: 20px; font-weight: bold;">EL</div>
                         </td>
                         <td valign="middle" style="padding-left: 15px;">
                           <div style="font-weight: bold; color: #000000; font-size: 16px;">The Evergro Landscapers Team</div>
@@ -217,7 +217,7 @@
               </td>
             </tr>
             <tr>
-              <td style="background-color: #073b24; padding: 30px 40px; border-radius: 10px 10px 0 0; text-align: center;">
+              <td style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 30px 40px; border-radius: 10px 10px 0 0; text-align: center;">
                 <p style="color: #ffffff; font-size: 18px; font-weight: bold; margin: 0 0 5px 0;">Evergro Landscapers</p>
                 <p style="color: #8bc53f; font-size: 12px; margin: 0 0 15px 0; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">Professional Landscaping and Garden Maintenance</p>
                 <p style="color: #cccccc; font-size: 12px; margin: 0 0 15px 0; line-height: 1.6;">66 HF Verwoerd St, Heidelberg, Gauteng, 1441<br />Phone: 082 925 4447 | hello@landscapers.evergro.co.za</p>
@@ -231,7 +231,7 @@
               </td>
             </tr>
             <tr>
-              <td style="background-color: #e5d403; height: 6px; border-radius: 0 0 12px 12px;">&nbsp;</td>
+              <td style="background-color: #e5d403; background-image: linear-gradient(#e5d403, #e5d403); height: 6px; border-radius: 0 0 12px 12px;">&nbsp;</td>
             </tr>
           </tbody>
         </table>
