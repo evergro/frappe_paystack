@@ -24,6 +24,7 @@ Staff send invoices by hand. The Paystack link reaches a customer only when some
 | Receipt modes | A Small Text list of Mode of Payment names on Paystack Gateway Setting, one per line | Same pattern as `allowed_webhook_ips`. No new child doctype |
 | When to send | Enqueued after the submit commits | A mail or gateway error must never stop an invoice from submitting. Failures go to the Error Log on that document |
 | Skip | Credit notes, nothing outstanding, no customer email, and subscription invoices a saved card will be charged for | Chosen by the owner. "Charged automatically" is the existing rule in `utils/subscription.py`: gateway has `auto_charge_subscriptions`, invoice has a subscription, customer has a usable saved card |
+| Sales Order skip | A Sales Order emails every customer, saved card or not | Answered by the owner: Evergro may charge a saved card only for subscription invoices |
 | Already paid | The invoice template says "If you have already paid, please ignore this email" | Asked for by the owner, like large companies do |
 | Default templates | A patch creates `Invoice - Pay Online`, `Sales Order - Pay Online` and `Payment Received - Thank You` only when missing | Safe to run twice, and never overwrites a template staff edited. Not fixtures, because fixtures would overwrite edits on migrate |
 
@@ -86,7 +87,7 @@ Ask first. Update the three production templates (remove bank details, add the "
 
 ## Open questions
 
-- Should a Sales Order email skip customers who already have a saved card? Assumed no, because a Sales Order is for a once-off job.
+None.
 
 ## Progress
 
