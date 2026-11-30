@@ -175,6 +175,20 @@ class TestPaymentRequestEmail(CustomerEmailTestCase):
             )
         )
 
+    def test_document_paid_before_the_job_runs_is_skipped(self):
+        """The job runs after the submit; an invoice paid in between gets no request."""
+        frappe.db.set_value("Sales Invoice", self.invoice, "outstanding_amount", 0)
+
+        send_payment_request_email("Sales Invoice", self.invoice)
+
+        self.assertEqual(self.requests_for("Sales Invoice", self.invoice), [])
+        self.assertFalse(
+            frappe.db.exists(
+                "Error Log",
+                {"reference_doctype": "Sales Invoice", "reference_name": self.invoice},
+            )
+        )
+
     def test_failed_send_leaves_no_request_behind(self):
         """A send that fails inside the request's submit undoes the request, so a retry can send."""
         self.erpnext_enqueue.side_effect = frappe.OutgoingEmailError(
@@ -343,8 +357,8 @@ class TestPaymentReceipt(PaystackTestCase):
         self.contact = self.customer_contact()
 
         ensure_receipt_notification()
-        notification = frappe.get_doc("Notification", RECEIPT_NOTIFICATION)
-        self.addCleanup(self.switch_receipts, notification.enabled)
+        enabled = frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "enabled")
+        self.addCleanup(self.switch_receipts, enabled)
         self.switch_receipts(1)
 
         self.invoice = SalesInvoiceFactory.create(rate=1500)
@@ -372,9 +386,10 @@ class TestPaymentReceipt(PaystackTestCase):
         return contact.name
 
     def switch_receipts(self, enabled: int) -> None:
-        notification = frappe.get_doc("Notification", RECEIPT_NOTIFICATION)
-        notification.enabled = enabled
-        notification.save(ignore_permissions=True)
+        """Committed, because sending a receipt commits; the site's own setting is restored after."""
+        frappe.db.set_value("Notification", RECEIPT_NOTIFICATION, "enabled", enabled)
+        frappe.db.commit()  # nosemgrep - restores a shared site record
+        frappe.cache.hdel("notifications", "Payment Entry")
 
     def deposit(self, mode: str, email: bool = True) -> str:
         """Book the invoice's payment the way staff do from Create → Payment, for a bank deposit."""
@@ -418,6 +433,9 @@ class TestPaymentReceipt(PaystackTestCase):
                 self.assertIn(paid, receipt.content)
                 self.assertIn(mode, receipt.content)
                 self.assertIn("Warm regards", receipt.content)
+                self.assertIn(
+                    "https://g.page/r/CfVHT0_brpCKEBM/review", receipt.content
+                )
 
     def test_cash_gets_no_receipt(self):
         self.assertEqual(self.receipts_for(self.deposit("Cash")), [])
@@ -430,15 +448,15 @@ class TestPaymentReceipt(PaystackTestCase):
         self.assertEqual(self.receipts_for(self.deposit("EFT")), [])
 
     def test_setup_creates_it_switched_off_and_keeps_edits(self):
-        frappe.db.set_value("Notification", RECEIPT_NOTIFICATION, "subject", "Edited")
-        ensure_receipt_notification()
-        self.assertEqual(
-            frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "subject"),
-            "Edited",
-        )
+        """Run against a throwaway name, so the site's own receipt is never touched."""
+        name = "_Test Payment Received"
+        self.addCleanup(frappe.delete_doc, "Notification", name, force=True)
 
-        frappe.delete_doc("Notification", RECEIPT_NOTIFICATION, force=True)
-        ensure_receipt_notification()
-        self.assertFalse(
-            frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "enabled")
-        )
+        with patch("frappe_paystack.setup.RECEIPT_NOTIFICATION", name):
+            ensure_receipt_notification()
+            self.assertFalse(frappe.db.get_value("Notification", name, "enabled"))
+
+            frappe.db.set_value("Notification", name, "subject", "Edited")
+            ensure_receipt_notification()
+
+        self.assertEqual(frappe.db.get_value("Notification", name, "subject"), "Edited")

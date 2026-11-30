@@ -331,6 +331,7 @@ A standard **Notification** called **Payment Received - Thank You** emails the c
 - It goes to the payment's **Contact Email**, which ERPNext fills from the payment's contact person (taken from the invoice when you use **Create → Payment**). A payment without one gets no receipt.
 - The receipt is logged in the payment's activity as an Automated Message.
 - Paystack payments booked by the webhook have no mode of payment until spec 004 Phase 4, so they get a receipt only after that.
+- The **Leave a Google review** button links to Evergro's Google review page, written in the message like the phone number and address. Change it there if the link changes; the portal's **Rate us on Google** uses the Company's **Google review link**.
 - The message is HTML Jinja with `doc` (the Payment Entry): `doc.party_name`, `doc.name`, `doc.get_formatted("paid_amount")`, `doc.mode_of_payment`, `doc.references`.
 
 ## After payment

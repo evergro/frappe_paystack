@@ -89,6 +89,9 @@ def send_payment_request_email(doctype: str, name: str) -> None:
     frappe.db.savepoint(savepoint)
     try:
         doc = frappe.get_doc(doctype, name)
+        # The job runs after the submit; the document may have been paid or switched off since.
+        if not is_payment_request_email_due(doc):
+            return
         amount = get_payable_amount(doc)
         # An open request was already emailed; staff resend it from the request.
         if open_payment_request(doc, amount):
