@@ -1,6 +1,6 @@
 # 003 Subscription status follows its invoices the moment they are paid
 
-Status: Draft
+Status: Built, hand check and production run pending
 
 ## Problem
 
@@ -65,6 +65,10 @@ Check by hand: on production, record one real bank transfer against an unpaid su
 
 1. Is `frappe_paystack` the right home? The fix does not depend on Paystack: a bank transfer triggers it too. The alternatives are the portal (customers are the ones who see a stale status) or `evergro_core` once it exists. Recommendation: `frappe_paystack`, because it already owns subscription billing and works without the portal.
 
+Answered 2026-11-30 (owner, question 1.6): it lives in `frappe_paystack`. Built there.
+
 ## Progress
 
 - 2026-11-30: Spec written. Root cause found on production: the status is only recalculated by the 00:01 daily job, and the payments were entered at about 13:25. The 8 affected subscriptions were set to `Active` by hand with ERPNext's own `set_subscription_status()`. Each was checked first to compute `Active`.
+- 2026-11-30 (lane A): All three phases built in `utils/subscription_status.py`, hooks on Payment Entry (submit, cancel), Journal Entry (submit, cancel) and Sales Invoice (submit, cancel; a credit note also refreshes its `return_against` invoice's subscription). 10 tests in `tests/test_subscription_status.py`. Changes from the plan: (1) ERPNext's `set_subscription_status` never sets `Unpaid`; with an unpaid invoice it leaves the status as it is, so cancelling a payment does not turn an Active subscription back to Unpaid by this hook (the daily job sets that). The tests cover paid to Active, still owing unchanged, Cancelled untouched. (2) The paid-invoice tests set the invoice status to Paid directly, as ERPNext does with `db_set`, instead of booking a real Payment Entry, because the test company has no USD bank account. (3) The Sales Invoice hook also runs on submit of every invoice; it changes nothing unless the status rule gives a different answer.
+- Not yet checked by hand on `evergro.local` (pay an Unpaid subscription's invoice by bank transfer and read the status within a minute). Needs a worker for the short queue.

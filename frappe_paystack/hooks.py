@@ -42,14 +42,28 @@ doc_events = {
         "on_submit": [
             "frappe_paystack.events.sales_invoice_on_submit",
             "frappe_paystack.utils.customer_emails.queue_payment_request_email",
+            "frappe_paystack.utils.subscription_status.on_sales_invoice_change",
         ],
-        "on_cancel": "frappe_paystack.utils.stale_links.on_document_cancel",
+        "on_cancel": [
+            "frappe_paystack.utils.stale_links.on_document_cancel",
+            "frappe_paystack.utils.subscription_status.on_sales_invoice_change",
+        ],
     },
     "Sales Order": {
         "on_submit": "frappe_paystack.utils.customer_emails.queue_payment_request_email",
         "on_cancel": "frappe_paystack.utils.stale_links.on_document_cancel",
     },
-    "Payment Entry": {"on_submit": "frappe_paystack.utils.stale_links.on_payment_entry_submit"},
+    "Payment Entry": {
+        "on_submit": [
+            "frappe_paystack.utils.stale_links.on_payment_entry_submit",
+            "frappe_paystack.utils.subscription_status.on_payment_entry_change",
+        ],
+        "on_cancel": "frappe_paystack.utils.subscription_status.on_payment_entry_change",
+    },
+    "Journal Entry": {
+        "on_submit": "frappe_paystack.utils.subscription_status.on_journal_entry_change",
+        "on_cancel": "frappe_paystack.utils.subscription_status.on_journal_entry_change",
+    },
     "Payment Request": {"on_cancel": "frappe_paystack.utils.stale_links.on_payment_request_cancel"},
 }
 
