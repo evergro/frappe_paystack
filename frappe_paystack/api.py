@@ -38,6 +38,7 @@ from frappe_paystack.utils import (
 )
 from frappe_paystack.utils.payment_request import (
     can_bill_through_payment_request,
+    ensure_request_mode,
     payment_request_checkout_url,
     resolve_payment_entry,
 )
@@ -202,6 +203,7 @@ def notify_payment_authorized(log: Any) -> None:
             return
 
         request.flags.ignore_permissions = True
+        ensure_request_mode(request)
 
         # Webshop defines this hook to redirect the customer.
         if hasattr(request, "on_payment_authorized"):
@@ -313,6 +315,22 @@ def record_rate_limit_violation(scope: str, request_ip: Optional[str]) -> None:
         )
 
 
+def is_test_mode_event(data: dict) -> bool:
+    """Report whether an unverified payload says it came from Paystack's test mode."""
+    payload = data.get("data") if isinstance(data, dict) else None
+    return isinstance(payload, dict) and payload.get("domain") == "test"
+
+
+def record_test_mode_event(data: dict) -> None:
+    """File a stray test-mode event without counting it as a forgery."""
+    log_integration_request(
+        status="Cancelled",
+        url="webhook",
+        request_data=data,
+        error="Test-mode event, not booked",
+    )
+
+
 def record_signature_rejection(data: dict, request_ip: Optional[str]) -> None:
     """File a forged webhook and alert once the attempts become sustained."""
     log_integration_request(
@@ -366,7 +384,10 @@ def paystack_webhook() -> None:
     # The signature selects the gateway whose secret verified the payload.
     settings = resolve_settings_for_signature(payload, signature)
     if not settings:
-        record_signature_rejection(data, request_ip)
+        if is_test_mode_event(data):
+            record_test_mode_event(data)
+        else:
+            record_signature_rejection(data, request_ip)
         frappe.throw(_("Invalid Paystack signature"), frappe.PermissionError)
 
     if not is_ip_allowed(settings.get("allowed_webhook_ips"), request_ip):
@@ -732,9 +753,9 @@ def make_payment_link_for_owner(doc: Any, amount: Optional[float] = None) -> str
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep - guest by design; the hash-named log is the only reference
-def validate_payment_link(docname: str) -> dict:
-    """Return payment data for the checkout page."""
-    if frappe.db.exists(LOG_DOCTYPE, docname):
+def validate_payment_link(docname: str | None = None) -> dict:
+    """Return payment data for the checkout page, or nothing for an unknown or missing link."""
+    if docname and frappe.db.exists(LOG_DOCTYPE, docname):
         doc = frappe.get_doc(LOG_DOCTYPE, docname)
         return doc.get_public_data()
     return {}

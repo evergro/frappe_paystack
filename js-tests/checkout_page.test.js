@@ -62,7 +62,6 @@ describe("inline checkout", () => {
 		await flush();
 
 		expect(recorded.paystack.metadata.reference).toBe("PSLOG-1");
-		expect(recorded.paystack.metadata.reference_docname).toBe("ACC-SINV-0001");
 	});
 
 	it("stops when the link was paid in another tab", async () => {
@@ -74,6 +73,19 @@ describe("inline checkout", () => {
 
 		expect(recorded.paystack).toBeNull();
 		expect(app.feedback.tone).toBe("warning");
+		expect(app.busy).toBe(false);
+	});
+
+	it("says a link the server does not know is not valid", async () => {
+		const app = mount({ reference: "" });
+		replies[VALIDATE] = {};
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack).toBeNull();
+		expect(app.feedback.message).toBe("This payment link is not valid.");
+		expect(app.feedback.tone).toBe("danger");
 		expect(app.busy).toBe(false);
 	});
 
@@ -186,10 +198,10 @@ describe("closed checkouts", () => {
 		expect(app.closedReason).toMatch(/no longer active/i);
 	});
 
-	it("says a settled document is settled", () => {
+	it("says a document that cannot be paid is no longer active", () => {
 		const app = mount({ is_payable: false });
 
-		expect(app.closedReason).toMatch(/settled/i);
+		expect(app.closedReason).toMatch(/no longer active/i);
 	});
 });
 

@@ -332,7 +332,7 @@ A standard **Notification** called **Payment Received - Thank You** emails the c
 - It fires for a received payment from a customer (`payment_type` Receive, `party_type` Customer) whose mode of payment is in the list in its **Condition**: EFT, Bank Transfer and Paystack. Change the list there.
 - It goes to the payment's **Contact Email**, which ERPNext fills from the payment's contact person (taken from the invoice when you use **Create → Payment**). A payment without one gets no receipt.
 - The receipt is logged in the payment's activity as an Automated Message.
-- Paystack payments booked by the webhook have no mode of payment until spec 004 Phase 4, so they get a receipt only after that.
+- Every Paystack payment gets the mode of payment from the gateway, so the receipt covers webhook, reopened-link and reconciliation bookings alike.
 - The **Leave a Google review** button links to Evergro's Google review page, written in the message like the phone number and address. Change it there if the link changes; the portal's **Rate us on Google** uses the Company's **Google review link**.
 - The message is HTML Jinja with `doc` (the Payment Entry): `doc.party_name`, `doc.name`, `doc.get_formatted("paid_amount")`, `doc.mode_of_payment`, `doc.references`.
 
@@ -351,6 +351,7 @@ A standard **Notification** called **Payment Received - Thank You** emails the c
 | Company scoping | A Payment Log, Refund Log or Settlement belonging to another company is refused. |
 | Duplicate events | Deduplicated on the Paystack transaction id. |
 | Audit | Every rejection files an Integration Request with url `webhook`. 10 throttled requests, or 10 rejected signatures, within a minute raises one Error Log. |
+| Test-mode events | An unverified event whose payload says `domain: test` is filed as `Cancelled`, is not counted toward that alert and is not booked. |
 
 A correctly signed event is answered **200 whatever happens next**. A settlement that fails is
 recovered by the retry sweep.
@@ -402,7 +403,7 @@ The same Actions menu offers **Verify Transaction** and **Open in Paystack**.
 
 The log stays at `Pending` with no transaction id. The checkout sends the log's own name as the
 Paystack reference, and reconciliation looks the payment up by it. Run **Paystack
-Reconciliation** from the desk, or wait for the daily pass.
+Reconciliation** from the desk, or wait for the daily pass. If Paystack says the payment succeeded, the pass books it (Payment Entry, invoice paid) and notes that in the reconciliation row. A reference nobody paid is `Pending`, not an error.
 
 ## Refunds
 

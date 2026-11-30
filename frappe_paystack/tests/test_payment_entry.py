@@ -655,6 +655,28 @@ class TestWebhookSettlement(PaymentRequestTestCase):
         self.assertTrue(record.payment_entry, "the webhook booked nothing it could link")
         self.assertEqual(record.status, "Completed")
 
+    def test_the_webhook_entry_carries_the_gateway_mode_of_payment(self) -> None:
+        """The Payment Entry booked from a Paystack payment has the mode of payment Paystack."""
+        order = self.build_order()
+        log = self.raise_link(order)
+
+        process_charge_webhook_event(self.charge_event(log))
+
+        entry = frappe.db.get_value(PAYMENT_LOG, log, "payment_entry")
+        self.assertEqual(frappe.db.get_value("Payment Entry", entry, "mode_of_payment"), "Paystack")
+
+    def test_an_open_request_without_a_mode_is_given_one_when_it_settles(self) -> None:
+        """A request raised before the mode was set still books a Paystack entry."""
+        order = self.build_order()
+        log = self.raise_link(order)
+        request = frappe.db.get_value(PAYMENT_LOG, log, "payment_request")
+        frappe.db.set_value(PAYMENT_REQUEST, request, "mode_of_payment", None)
+
+        process_charge_webhook_event(self.charge_event(log))
+
+        entry = frappe.db.get_value(PAYMENT_LOG, log, "payment_entry")
+        self.assertEqual(frappe.db.get_value("Payment Entry", entry, "mode_of_payment"), "Paystack")
+
     def test_a_paid_cart_order_is_billed_by_the_webhook(self) -> None:
         """The webhook bills the order and marks the Payment Request Paid."""
         order = self.build_order()

@@ -1,6 +1,6 @@
 # 004 The nightly reconciliation books a payment whose webhook was lost
 
-Status: Draft
+Status: Built and merged into version-15 (Phases 0 to 4). Phases 5 and 6 are production, waiting for the deploy
 
 ## Problem
 
@@ -106,3 +106,10 @@ Answered 2026-11-30: `a7rl1c0vrj` (31 Oct, R25) was a test payment (owner; the p
 
 - 2026-11-30: Spec written from the production check. Nothing built.
 - 2026-11-30: With the owner's approval, the R1,400 from ML5312VS was booked on production with `settle_paid_attempt` after Paystack confirmed `ilk327c5a3-2` as `success`: PAY261171 to `1210 - Paystack - EverLands`, IN261135 Paid, ACC-PRQ-2026-00036 Paid. Checked: with `172.19.0.1` in **Allowed Webhook IPs**, `is_ip_allowed` passes `172.19.0.1` and refuses any other IP, so webhooks get through until Phase 6. Added the test-mode, mode-of-payment and real-IP parts (faults 4 and 5, Phases 0, 4 and 6) after the owner's answers.
+- 2026-11-30 (lane A): Phase 0. Mode of payment: ERPNext's `PaymentRequest.create_payment_entry` copies `self.mode_of_payment` onto the entry, and `build_payment_request` never set it, so every webhook, reopened-link and reconciliation booking (all go through the Payment Request) left it empty. Fixed in `utils/payment_request.py` `ensure_request_mode` (reads the enabled gateway setting for the request's company), called when the request is built and again just before it settles, so requests already open get it too. The log path (`create_payment_entry_from_log`) and card checks already set it. The `data.domain = "test"` check is from the production payload recorded in the Problem; not re-confirmed on dev.
+- 2026-11-30 (lane A): Phase 1 done (`get_transaction` uses `is_unknown_reference`, unknown reference is a `Completed` Integration Request and no Error Log; a 500 still errors). Phase 2 done: `reconcile_payment` books a `Pending` log with no entry when Paystack says `success`, with a note in the reconciliation row's `notes`. Change from plan: it also calls `create_payment_entry_from_log` straight away, because `settle_paid_attempt` only enqueues the entry job (after commit), so the log was still `Processed` and compared as a Mismatch that night.
+- Not yet checked by hand: Phase 1 and 2 hand checks on `evergro.local` (no unpaid-link run, no paid test link).
+- 2026-11-30 (lane A, third agent): Phase 3 done: `validate_payment_link(docname=None)` returns `{}` without a name; `fetchStatus` shows "This payment link is not valid." when the server answers nothing. Vitest case added. Two stale Vitest cases fixed (webhook metadata no longer carries `reference_docname`; a non-payable document says "no longer active"). Phase 4 rest done: `paystack_webhook` files an unverified event with `data.domain == "test"` as a `Cancelled` Integration Request ("Test-mode event, not booked", still answers 403, not counted); live stays `Failed` and counts. Tests in `test_webhook_rate_limit.py`.
+- Hand checks on `evergro.local`: a bogus-signature `domain: test` payload gave 403 and a `Cancelled` request; `/paystack-checkout/` with no name answers 200 and `validate_payment_link` returns `{}`. Reconciliation hand check: `run_daily_reconciliation` on dev only produced `404 Not Found` lookups for numeric transaction ids copied from production's live logs (dev has test keys), so dev cannot show Phases 1 and 2 end to end; the 72 unit tests cover them. Not done: a paid test link (needs the Paystack popup).
+- Open for production (Phase 5/6): 404 from `GET /transaction/<numeric id>` is still an Error Log row; watch the first nightly run and decide whether a 404 is also "unknown".
+

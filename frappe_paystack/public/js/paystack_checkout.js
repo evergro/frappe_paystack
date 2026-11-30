@@ -378,7 +378,13 @@
 					.call("frappe_paystack.api.validate_payment_link", {
 						docname: this.doc.reference,
 					})
-					.then((res) => res.message)
+					.then((res) => {
+						if (!res.message || !Object.keys(res.message).length) {
+							this.setFeedback(__("This payment link is not valid."), "danger");
+							return null;
+						}
+						return res.message;
+					})
 					.catch(() => {
 						this.setFeedback(
 							__("We could not reach the server. Please try again."),

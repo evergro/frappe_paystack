@@ -8,14 +8,12 @@ from frappe import _
 from frappe.utils import flt, now, today
 
 from frappe_paystack.utils import log_integration_request, parse_paystack_response, resolve_paystack_settings
+from frappe_paystack.utils.attempts import is_unknown_reference, settle_paid_attempt
 
 RECONCILIATION_LOG = "Paystack Reconciliation Log"
 PAYMENT_LOG = "Paystack Payment Log"
 
 PAYSTACK_API = "https://api.paystack.co"
-
-# Paystack answers a reference it has never seen with 404.
-TRANSACTION_NOT_FOUND = 404
 
 # Amounts closer than this are treated as equal.
 AMOUNT_TOLERANCE = 0.01
@@ -134,9 +132,34 @@ class ReconciliationEngine:
                 "Paystack has no transaction under this reference; nothing was paid",
             )
 
+        notes = None
+        if self.is_unbooked_capture(log, transaction):
+            self.book_capture(log, transaction)
+            notes = "Paystack captured this payment and its webhook never booked it; the reconciliation did."
+
         status, reason, paystack_amount, recorded_amount = self.compare(log, transaction)
         return self.write_reconciliation_log(
-            payment_log_name, paystack_amount, recorded_amount, status, reason
+            payment_log_name, paystack_amount, recorded_amount, status, reason, notes
+        )
+
+    def book_capture(self, log: Any, transaction: dict) -> None:
+        """Settle the capture now, without waiting for the worker job that would book the entry."""
+        from frappe_paystack.frappe_paystack.doctype.paystack_payment_log.paystack_payment_log import (
+            create_payment_entry_from_log,
+        )
+
+        settle_paid_attempt(log, transaction)
+        log.reload()
+        if not log.payment_entry:
+            create_payment_entry_from_log(log.name)
+            log.reload()
+
+    def is_unbooked_capture(self, log: Any, transaction: dict) -> bool:
+        """Report whether Paystack took the money but nothing was booked for this log."""
+        return (
+            (transaction.get("status") or "").lower() in SETTLED_PAYSTACK_STATUSES
+            and log.status == "Pending"
+            and not log.payment_entry
         )
 
     def compare(self, log: Any, transaction: dict) -> tuple:
@@ -242,8 +265,10 @@ class ReconciliationEngine:
             )
             raise
 
+        # A reference nobody paid is a normal answer, not a failure.
+        is_unknown = is_unknown_reference(response)
         log_integration_request(
-            status="Completed" if response.ok else "Failed",
+            status="Completed" if response.ok or is_unknown else "Failed",
             url=url,
             request_data=request_data,
             response_data=data,
@@ -251,7 +276,7 @@ class ReconciliationEngine:
             reference_docname=payment_log,
         )
 
-        if response.status_code == TRANSACTION_NOT_FOUND:
+        if is_unknown:
             return None
 
         response.raise_for_status()
@@ -268,6 +293,7 @@ class ReconciliationEngine:
         frappe_amount: float,
         status: str,
         reason: Optional[str],
+        notes: Optional[str] = None,
     ) -> dict:
         """Create or update the reconciliation log for a payment."""
         if frappe.db.exists(RECONCILIATION_LOG, payment_log_name):
@@ -282,6 +308,7 @@ class ReconciliationEngine:
         log.frappe_amount = flt(frappe_amount)
         log.status = status
         log.mismatch_reason = reason or ""
+        log.notes = notes or ""
         log.reconciled_by = frappe.session.user
         log.reconciled_at = now()
 

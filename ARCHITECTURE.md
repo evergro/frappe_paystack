@@ -135,7 +135,9 @@ frappe_paystack/
 ├── frappe_paystack/
 │   ├── change_log/
 │   │   └── v15/
-│   │       └── v15_5_0.md
+│   │       ├── v15_5_0.md
+│   │       ├── v15_6_0.md
+│   │       └── v15_7_0.md
 │   ├── config/
 │   │   ├── __init__.py
 │   │   └── desktop.py
