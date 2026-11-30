@@ -14,11 +14,11 @@
 {# Does this document carry any discount? #}
 {% set ns = namespace(has_discount=false) %}
 {% for item in doc.items %}
-  {% if item.discount_amount or item.discount_percentage %}
+  {% if (item.discount_amount or 0) > 0 or (item.discount_percentage or 0) > 0 %}
     {% set ns.has_discount = true %}
   {% endif %}
 {% endfor %}
-{% if doc.discount_amount or doc.additional_discount_percentage %}
+{% if (doc.discount_amount or 0) > 0 or (doc.additional_discount_percentage or 0) > 0 %}
   {% set ns.has_discount = true %}
 {% endif %}
 
@@ -181,7 +181,7 @@
                       <td style="padding: 12px 15px; color: #333333; font-size: 14px; text-align: right;">R{{ "{:,.2f}".format(item.amount) }}</td>
                     </tr>
                     {% endfor %}
-                    {% if doc.discount_amount %}
+                    {% if (doc.discount_amount or 0) > 0 %}
                     <tr style="border-bottom: 1px solid #dddddd;">
                       <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px;">Discount</td>
                       <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px; text-align: right;">-R{{ "{:,.2f}".format(doc.discount_amount) }}</td>

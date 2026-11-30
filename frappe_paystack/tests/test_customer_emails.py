@@ -291,6 +291,24 @@ class TestDefaultMessage(CustomerEmailTestCase):
         self.assertIn("Warm regards", message)
         self.assertNotIn("Account Number", message)
 
+    def test_only_a_real_discount_is_the_free_first_cut(self):
+        """A rate above the price list gives a negative discount, which is not a free cut."""
+        doc = frappe.get_doc("Sales Invoice", self.invoice)
+        doc.subscription = "ACC-SUB-TEST"
+        context = {"doc": doc, "payment_url": "https://pay"}
+
+        doc.items[0].discount_amount = -12.5
+        message = frappe.render_template(
+            default_payment_request_message(), context, restrict_globals=True
+        )
+        self.assertNotIn("first cut is on us", message)
+
+        doc.items[0].discount_amount = 50
+        message = frappe.render_template(
+            default_payment_request_message(), context, restrict_globals=True
+        )
+        self.assertIn("first cut is on us", message)
+
     def test_order_message_is_due_on_the_service_date(self):
         doc = frappe.get_doc("Sales Order", self.order)
         message = self.render("Sales Order", self.order)
