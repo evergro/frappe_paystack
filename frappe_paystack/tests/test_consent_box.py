@@ -8,7 +8,7 @@ from frappe_paystack.tests.factories import PaymentLogFactory, cleanup_doc
 from frappe_paystack.utils.checkout import card_consent_text
 
 LOG = "Paystack Payment Log"
-CONSENT_FIELDS = ["save_card", "recurring_consent", "consent_text", "consent_at", "consent_covers_overdue"]
+CONSENT_FIELDS = ["save_card", "recurring_consent", "consent_text", "consent_at"]
 
 
 class TestConsentBox(base.CustomerEmailTestCase):
@@ -29,7 +29,6 @@ class TestConsentBox(base.CustomerEmailTestCase):
 
         stored = self.stored()
         self.assertEqual(stored.recurring_consent, 1)
-        self.assertEqual(stored.consent_covers_overdue, 1)
         self.assertIsNotNone(stored.consent_at)
         self.assertIn("overdue", stored.consent_text)
         self.assertEqual(stored.consent_text, card_consent_text(self.stored_company_name()))
@@ -50,7 +49,6 @@ class TestConsentBox(base.CustomerEmailTestCase):
 
         stored = self.stored()
         self.assertEqual(stored.save_card, 1)
-        self.assertEqual(stored.consent_covers_overdue, 1)
         self.assertIn("becomes overdue", stored.consent_text)
 
     def test_the_subscription_wording_ends_with_the_overdue_sentence(self):

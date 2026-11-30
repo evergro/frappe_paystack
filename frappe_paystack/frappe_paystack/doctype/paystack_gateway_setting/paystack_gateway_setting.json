@@ -27,6 +27,7 @@
   "paystack_fee_account",
   "column_break_settlement",
   "auto_charge_subscriptions",
+  "collection_lookback_days",
   "section_break_customer_emails",
   "email_sales_invoice_payment_request",
   "email_sales_order_payment_request",
@@ -156,6 +157,13 @@
   {
    "fieldname": "column_break_settlement",
    "fieldtype": "Column Break"
+  },
+  {
+   "default": "60",
+   "description": "How many days after its due date an invoice or order is still collected from a saved card.",
+   "fieldname": "collection_lookback_days",
+   "fieldtype": "Int",
+   "label": "Collection Look-back (Days)"
   },
   {
    "default": "0",

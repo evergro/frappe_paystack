@@ -479,6 +479,9 @@ class TestPaymentReceipt(PaystackTestCase):
         self.assertEqual(len(self.receipts_for(self.deposit("EFT"))), 1)
 
     def test_setup_adds_the_clause_only_to_the_shipped_condition(self):
+        original = frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition")
+        # Sending a receipt commits, so a changed condition would outlive the test; put it back.
+        self.addCleanup(self.restore_condition, original)
         ensure_receipt_obeys_notification_settings()
         self.assertIn("is_receipt_opted_out", frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition"))
 
@@ -487,6 +490,11 @@ class TestPaymentReceipt(PaystackTestCase):
         self.assertEqual(
             frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition"), "doc.mode_of_payment == 'EFT'"
         )
+
+    def restore_condition(self, condition: str) -> None:
+        frappe.db.set_value("Notification", RECEIPT_NOTIFICATION, "condition", condition)
+        frappe.db.commit()  # nosemgrep - restores a shared site record
+        frappe.cache.hdel("notifications", "Payment Entry")
 
     def test_bank_deposits_and_paystack_get_a_receipt(self):
         for mode in ("EFT", "Bank Transfer", "Paystack"):

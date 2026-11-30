@@ -14,7 +14,6 @@ from frappe import _
 from frappe_paystack.api import get_payable_amount
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_kind import is_commercial
-from frappe_paystack.utils.notification_settings import INVOICES, is_email_allowed
 from frappe_paystack.utils.payment_request import (
     build_payment_request,
     open_payment_request,
@@ -70,21 +69,17 @@ def get_email_kind(doc: Any) -> str | None:
     Return which email this submitted invoice or order gets, or None for no email.
 
     A commercial customer pays by EFT: the plain invoice, never a link. A customer whose
-    saved card will be charged gets a notice of it, which is always sent because it tells
-    them about a charge. Everyone else gets the payment link. The link and the plain invoice
-    are skipped for a customer who turned invoice emails off in the portal.
+    saved card will be charged gets a notice of it. Everyone else gets the payment link. The
+    invoice email always goes out, whatever the customer's notification settings say, because
+    the terms rely on the customer receiving it.
     """
     if doc.get("is_return") or get_payable_amount(doc) <= 0:
         return None
     if not is_switched_on(doc):
         return None
     if is_commercial(doc.get("customer"), doc.company):
-        kind = PLAIN_INVOICE if doc.doctype == SALES_INVOICE else None
-    else:
-        kind = CARD_NOTICE if is_collected_by_saved_card(doc) else PAYMENT_LINK
-    if kind in (PAYMENT_LINK, PLAIN_INVOICE) and not is_email_allowed(doc.get("customer"), INVOICES):
-        return None
-    return kind
+        return PLAIN_INVOICE if doc.doctype == SALES_INVOICE else None
+    return CARD_NOTICE if is_collected_by_saved_card(doc) else PAYMENT_LINK
 
 
 def is_payment_request_email_due(doc: Any) -> bool:

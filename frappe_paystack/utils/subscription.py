@@ -34,8 +34,8 @@ CLAIMED_LOG_STATUSES = (
     "Refunded",
 )
 
-# Days after its due date an invoice is still retried.
-COLLECTION_LOOKBACK_DAYS = 30
+# Days after its due date an invoice is still retried, when the gateway setting is empty.
+DEFAULT_LOOKBACK_DAYS = 60
 
 # The hour of the day, site time, the collection runs. hooks.py schedules it and the card notice names it.
 COLLECTION_HOUR = 12
@@ -55,6 +55,12 @@ def auto_charge_companies() -> list:
     return sorted({company for company in companies if company})
 
 
+def get_lookback_days(company: str) -> int:
+    """Return how many days after its due date a document is still collected (Paystack Gateway Setting)."""
+    days = frappe.db.get_value(GATEWAY_DOCTYPE, {"enabled": 1, "company": company}, "collection_lookback_days")
+    return int(days or DEFAULT_LOOKBACK_DAYS)
+
+
 def collectable_invoices(company: str) -> list:
     """Return the subscription invoices a company may charge today."""
     today = nowdate()
@@ -66,7 +72,7 @@ def collectable_invoices(company: str) -> list:
             "subscription": ["is", "set"],
             "status": ["in", list(COLLECTABLE_STATUSES)],
             "outstanding_amount": [">", 0],
-            "due_date": ["between", [add_days(today, -COLLECTION_LOOKBACK_DAYS + 1), today]],
+            "due_date": ["between", [add_days(today, -get_lookback_days(company) + 1), today]],
         },
         pluck="name",
         order_by="due_date asc",
