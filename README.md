@@ -282,45 +282,40 @@ Both return an empty string when there is no open link.
 
 ## Customer emails
 
-Customer emails are **Email Templates** that you edit in Desk. Choose them in the **Customer Emails** section of the company's enabled **Paystack Gateway Setting**. An empty template field turns that email off.
+### Payment request email for invoices and orders
 
-### Sales Invoice email
+When a Sales Invoice or Sales Order is submitted, the app creates a Paystack **Payment Request** for the amount still unpaid, and ERPNext emails it to the customer. ERPNext attaches the invoice or order as a PDF in its default print format and logs the email on the document's timeline.
 
-When a Sales Invoice is submitted, the app makes a Paystack Payment Request for the amount outstanding and emails the customer the **Sales Invoice Email Template**. The invoice PDF (the doctype's default print format) is attached. The email is sent in the background after the submit is saved, so a mail or gateway error never stops the invoice from submitting. A failure is written to the Error Log on that invoice.
+Switch each one on in the **Customer Emails** section of the company's enabled **Paystack Gateway Setting**:
 
-It goes to the invoice's contact email, else the customer's email. A customer with neither gets a comment on the invoice instead.
+- **Email a Payment Request When a Sales Invoice Is Submitted**
+- **Email a Payment Request When a Sales Order Is Submitted**
 
-No email is sent for:
+The request is made in the background after the submit is saved, so a mail or gateway error never stops the document from submitting. A failure is written to the Error Log on that document. The email goes to the document's contact email, else the customer's email. A customer with neither gets a comment instead.
 
-- a credit note,
-- an invoice with nothing outstanding,
-- a subscription invoice that the daily job will charge to a saved card (the gateway has **Auto Charge Subscription Invoices** ticked and the customer has a usable card).
+No request is made for a credit note, a document with nothing unpaid, or a subscription invoice that the daily job will charge to a saved card. A Sales Order goes to every customer, saved card or not. If an open request already exists, nothing new is sent; use **Resend Payment Email** on the request.
 
-Sending again reuses the open Payment Request, so the customer never gets two links for one invoice.
+The subject is `Your invoice from <company> | <invoice>` or `Your order from <company> | <order>`.
 
-### Sales Order email
+### Sending one by hand
 
-When a Sales Order is submitted, the app does the same with the **Sales Order Email Template**: one Paystack Payment Request for the order total less any advance paid, and the order PDF attached. It goes to every customer with an email, including customers with a saved card, because a saved card is charged only for subscription invoices. An order already paid in full gets no email. Payment on an order is due by its delivery date (the scheduled service date), so the template shows that date as both.
+On the invoice or order, click **Create → Payment Request** and submit it. The customer gets the same email (ERPNext's subject, `Payment Request for <name>`, which you can change before submitting).
 
-Both default templates follow the Evergro email standard (the production quotation email): header, summary, items table with a total row, Paystack button, PDF note, contact details, terms, the "Warm regards" signature and the full footer.
+### Changing the email
 
-On install and migrate the app creates the templates **Invoice - Pay Online** and **Sales Order - Pay Online** if they are missing. It never overwrites a template you changed.
+The email is one template for invoices and orders: **Payment Gateway Account → Paystack → Default Payment Request Message**. ERPNext copies it into each new request's **Message**, so a change applies to requests made after it. On install and migrate the app puts its default there (`frappe_paystack/templates/emails/payment_request_message.html`) only when the field is empty or still holds ERPNext's "Please click on the link below to make your payment". It never overwrites a message you wrote.
 
-### Template variables
+The template is Jinja and sees:
 
-A template is Jinja. It sees every field of the document at the top level, as in the Desk email dialog, plus these extras:
+| Variable | Value |
+| :--- | :--- |
+| `doc` | The Sales Invoice or Sales Order. Branch with `{% if doc.doctype == "Sales Order" %}`. Use `doc.name`, `doc.customer_name`, `doc.items`, `doc.grand_total`, `doc.outstanding_amount`, `doc.delivery_date`, and `doc.get_formatted("grand_total")` |
+| `payment_url` | The Paystack checkout link |
+| `frappe.utils.formatdate(...)` | Formats a date |
 
-| Variable | Email | Value |
-| :--- | :--- | :--- |
-| `name`, `customer_name`, `posting_date`, `due_date`, `grand_total`, `outstanding_amount`, `currency`, ... | Sales Invoice | Any Sales Invoice field, raw (dates as `2026-11-30`, amounts as `1000.0`) |
-| `name`, `customer_name`, `transaction_date`, `delivery_date`, `grand_total`, `advance_paid`, `currency`, ... | Sales Order | Any Sales Order field, raw |
-| `items` | Sales Invoice, Sales Order | The item rows, each with `item_name`, `qty`, `rate`, `amount`, ... |
-| `doc` | All | The document itself. Use it for formatted values: `{{ doc.get_formatted("due_date") }}`, `{{ doc.get_formatted("grand_total") }}`, and `{% for item in doc.items %}{{ item.get_formatted("amount", doc) }}{% endfor %}` |
-| `payment_url` | Sales Invoice, Sales Order | The Paystack checkout link |
-| `amount` | Sales Invoice, Sales Order | The amount due, formatted with its currency (`R 1,000.00`) |
-| `payment_request` | Sales Invoice, Sales Order | The Payment Request name |
+The app sets **Ignore XSS Filter** on both message fields (Payment Gateway Account and Payment Request), because Frappe's sanitising moves Jinja tags that sit between table rows and breaks the template. Write comparisons without `<` or `>` anyway, for example `{% if doc.discount_amount %}`.
 
-The subject is a template too: `Your invoice from Evergro Landscapers | {{ name }}`, `Your order from Evergro Landscapers | {{ name }}`.
+This template is not an Email Template, so it does not appear in the **Email** dialog. The dialog gives an Email Template only the document's own fields (`name`, `customer_name`, ...), never `doc`, so a template written for the dialog must not use `doc.`.
 
 ## After payment
 

@@ -22,19 +22,9 @@ SETTLEMENT = "Paystack Settlement"
 NUMBER_CARD = "Number Card"
 DASHBOARD_CHART = "Dashboard Chart"
 
-# Customer Email Templates created when missing: name, subject, file in templates/emails.
-DEFAULT_EMAIL_TEMPLATES = [
-    (
-        "Invoice - Pay Online",
-        "Your invoice from Evergro Landscapers | {{ name }}",
-        "invoice_pay_online.html",
-    ),
-    (
-        "Sales Order - Pay Online",
-        "Your order from Evergro Landscapers | {{ name }}",
-        "sales_order_pay_online.html",
-    ),
-]
+# The Payment Gateway Account message ERPNext ships; replacing it loses no staff edit.
+ERPNEXT_DEFAULT_MESSAGE = "Please click on the link below to make your payment"
+PAYMENT_REQUEST_MESSAGE_FILE = "payment_request_message.html"
 
 # Error Log title prefix the unreviewed-errors card counts by.
 ERROR_TITLE_PREFIX = "Paystack"
@@ -326,21 +316,52 @@ def after_install() -> None:
     create_payment_gateway_record()
     create_payment_gateway_accounts_for_existing_settings()
     create_dashboard_widgets()
-    ensure_email_templates()
+    ensure_message_fields_keep_jinja()
+    ensure_payment_request_message()
 
 
-def ensure_email_templates() -> None:
-    """Create the default customer Email Templates that are missing, keeping any staff edited."""
-    for name, subject, file in DEFAULT_EMAIL_TEMPLATES:
-        if frappe.db.exists("Email Template", name):
-            continue
-        template = frappe.new_doc("Email Template")
-        template.name = name
-        template.subject = subject
-        template.use_html = 1
-        path = frappe.get_app_path("frappe_paystack", "templates", "emails", file)
-        template.response_html = frappe.read_file(path)
-        template.insert(ignore_permissions=True)
+def default_payment_request_message() -> str:
+    """Return the payment request email this app ships."""
+    path = frappe.get_app_path(
+        "frappe_paystack", "templates", "emails", PAYMENT_REQUEST_MESSAGE_FILE
+    )
+    return frappe.read_file(path)
+
+
+def ensure_message_fields_keep_jinja() -> None:
+    """
+    Stop Frappe sanitising the payment request message on save.
+
+    Sanitising moves Jinja tags that sit between table rows, which breaks the template.
+    """
+    for doctype in ("Payment Gateway Account", "Payment Request"):
+        frappe.make_property_setter(
+            {
+                "doctype": doctype,
+                "fieldname": "message",
+                "property": "ignore_xss_filter",
+                "value": "1",
+                "property_type": "Check",
+            },
+            is_system_generated=False,
+        )
+        frappe.clear_cache(doctype=doctype)
+
+
+def ensure_payment_request_message() -> None:
+    """Give each Paystack Payment Gateway Account the default email, unless staff wrote their own."""
+    for account in frappe.get_all(
+        "Payment Gateway Account",
+        filters={"payment_gateway": "Paystack"},
+        fields=["name", "message"],
+    ):
+        if (account.message or "").strip() in ("", ERPNEXT_DEFAULT_MESSAGE):
+            frappe.db.set_value(
+                "Payment Gateway Account",
+                account.name,
+                "message",
+                default_payment_request_message(),
+            )
 
 
 def create_payment_gateway_record() -> None:
@@ -389,6 +410,7 @@ def create_payment_gateway_account(
             "currency": currency,
             "company": company,
             "is_default": 1,
+            "message": default_payment_request_message(),
         }
     )
     pga.flags.ignore_permissions = True

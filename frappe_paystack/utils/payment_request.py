@@ -5,13 +5,14 @@ The webhook settles these with PaymentRequest.set_as_paid(), which books the
 Payment Entry and raises the Sales Invoice that bills the order.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 import frappe
+from erpnext.accounts.doctype.payment_request.payment_request import (
+    make_payment_request,
+)
 from frappe import _
 from frappe.utils import flt
-
-from erpnext.accounts.doctype.payment_request.payment_request import make_payment_request
 
 PAYMENT_GATEWAY = "Paystack"
 
@@ -27,7 +28,7 @@ def can_bill_through_payment_request(doctype: str) -> bool:
     return doctype in BILLABLE_DOCTYPES
 
 
-def resolve_payment_entry(payment_request: str) -> Optional[str]:
+def resolve_payment_entry(payment_request: str) -> str | None:
     """
     Return the submitted Payment Entry ERPNext booked for a Payment Request.
 
@@ -38,10 +39,12 @@ def resolve_payment_entry(payment_request: str) -> Optional[str]:
         "Payment Entry Reference",
         {"payment_request": payment_request, "docstatus": 1},
         "parent",
-    ) or frappe.db.get_value("Payment Entry", {"reference_no": payment_request, "docstatus": 1}, "name")
+    ) or frappe.db.get_value(
+        "Payment Entry", {"reference_no": payment_request, "docstatus": 1}, "name"
+    )
 
 
-def gateway_account(company: Optional[str]) -> Optional[str]:
+def gateway_account(company: str | None) -> str | None:
     """Return the Paystack Payment Gateway Account for a company."""
     if not company:
         return None
@@ -53,7 +56,7 @@ def gateway_account(company: Optional[str]) -> Optional[str]:
     )
 
 
-def open_payment_request(doc: Any, amount: float) -> Optional[str]:
+def open_payment_request(doc: Any, amount: float) -> str | None:
     """Return a submitted, unpaid Payment Request already billing this amount."""
     return frappe.db.get_value(
         "Payment Request",
@@ -68,15 +71,25 @@ def open_payment_request(doc: Any, amount: float) -> Optional[str]:
     )
 
 
-def build_payment_request(doc: Any, amount: float, email: Optional[str] = None) -> Any:
-    """Return a submitted Paystack Payment Request billing amount on doc."""
+def build_payment_request(
+    doc: Any,
+    amount: float,
+    email: str | None = None,
+    send_email: bool = False,
+    subject: str | None = None,
+) -> Any:
+    """
+    Return a submitted Paystack Payment Request billing amount on doc.
+
+    send_email lets ERPNext email its message, with the document's PDF, on submit.
+    """
     args = {
         "dt": doc.doctype,
         "dn": doc.name,
         "party_type": "Customer",
         "party": doc.get("customer"),
         "recipient_id": email,
-        "mute_email": True,
+        "mute_email": not send_email,
         "return_doc": True,
     }
     account = gateway_account(doc.get("company"))
@@ -100,10 +113,14 @@ def build_payment_request(doc: Any, amount: float, email: Optional[str] = None) 
 
     # The Email channel books a Payment Entry when set_as_paid() runs.
     request.payment_channel = "Email"
-    request.flags.mute_email = True
+    request.flags.mute_email = not send_email
+    if subject:
+        request.subject = subject
 
     # version-16 bills a paid Sales Order only when this is set.
-    if request.reference_doctype == "Sales Order" and request.meta.has_field("make_sales_invoice"):
+    if request.reference_doctype == "Sales Order" and request.meta.has_field(
+        "make_sales_invoice"
+    ):
         request.make_sales_invoice = 1
 
     # make_payment_request hands back an unsaved draft.
@@ -114,7 +131,9 @@ def build_payment_request(doc: Any, amount: float, email: Optional[str] = None) 
     return request
 
 
-def payment_request_checkout_url(doc: Any, amount: float, email: Optional[str] = None) -> str:
+def payment_request_checkout_url(
+    doc: Any, amount: float, email: str | None = None
+) -> str:
     """
     Return a Paystack checkout URL backed by a submitted Payment Request.
 

@@ -1,6 +1,6 @@
 # 001 Customer emails
 
-Status: Redesigned 2026-11-30 (Payment Request email). Phase 1 next, rebuilt on the new design
+Status: Phase 1 done (Payment Request email). Phase 2 next
 
 ## Problem
 
@@ -27,7 +27,8 @@ Staff send invoices by hand. The Paystack link reaches a customer only when some
 | When to send | Enqueued after the submit commits | A mail or gateway error must never stop an invoice from submitting. Failures go to the Error Log on that document |
 | Skip | Credit notes, nothing outstanding, no customer email, and subscription invoices a saved card will be charged for | Unchanged. A Sales Order emails every customer, saved card or not |
 | Default message | The app ships a default template file (production's "Payment Request" Email Template, with the Evergro email standard). Setup writes it into the gateway account's message only when that message is empty | Never overwrites a message staff edited. Production's placeholder text is replaced by hand in Phase 4 |
-| Receipt email | Open question 1 | |
+| Receipt email | A standard Notification on Payment Entry submit, condition on Receive, Customer and the mode of payment. Staff edit it in Desk | Answered by the owner on 2026-11-30. Same idea as the Payment Request email: standard ERPNext, no sending code |
+| Sanitising | Property Setters set **Ignore XSS Filter** on `message` of Payment Gateway Account and Payment Request | Found in Phase 1: Frappe's `sanitize_html` on save moves Jinja tags that sit between table rows and escapes `>`, which breaks the template. Not a custom field; staff write this HTML |
 
 ## Data
 
@@ -62,7 +63,9 @@ Check by hand: on `evergro.local` tick both boxes, submit an invoice and an orde
 
 ### Phase 2: Payment received email
 
-Build and check as decided in open question 1.
+Build: `payment_received_modes`, and a standard Notification on Payment Entry (Submit; condition: Receive, party type Customer, mode of payment in the list) using the production template "Payment Received - Thank You", created by a patch only when missing.
+
+Check automatically: tests for each mode, a mode not in the list, a Paystack payment booked by the webhook. Check by hand: book an EFT Payment Entry and a Paystack test payment on `evergro.local`, read the Email Queue.
 
 ### Phase 3: Production
 
@@ -81,7 +84,7 @@ Ask first. Put the template into the production gateway account's Default Paymen
 
 ## Open questions
 
-1. Payment received email: a standard Notification on Payment Entry (no code, staff edit it in Desk, condition on Receive, Customer and the mode of payment) or the old plan (hook plus Email Template)? A Notification is the same idea as the Payment Request email: standard ERPNext, one place to edit.
+None.
 
 ## Progress
 
@@ -90,3 +93,4 @@ Ask first. Put the template into the production gateway account's Default Paymen
 - 2026-11-30: Phase 2 done. `sales_order_email_template`, the Sales Order `on_submit` hook through `queue_payment_request_email`, the `Sales Order - Pay Online` template (`templates/emails/sales_order_pay_online.html`), README "Sales Order email". 8 new tests (22 in `test_customer_emails.py`) pass, as do `test_events` and `test_payment_entry`. Changes from the plan: the amount due comes from the existing `api.get_payable_amount()` for both doctypes (outstanding on an invoice, total less advance paid on an order) instead of a new helper; the saved-card skip now checks the doctype, so the owner's "a Sales Order emails every customer" rule is explicit, not a side effect of Sales Order having no `subscription` field; the patch line `create_email_templates` carries a dated comment so sites that ran it in Phase 1 run it again and get the new template. The order template drops the invoice's due date and late-fee terms, because an order has no due date; it keeps the 48-hour reschedule notice. By hand on `evergro.local`: submitting `SAL-ORD-2026-00007` (R 450) made one Payment Request and a Communication with the rendered subject, order and service dates, R 450.00, the "already paid" line and a checkout link that opens for R 450.00; a resend reused the request. The send failed on the missing outgoing email account, logged on the order as in Phase 1. `ruff check` passes on the changed files; `hooks.py` and `setup.py` still have older ruff findings on lines this phase did not touch.
 - 2026-11-30: Templates brought to the Evergro email standard, asked for by the owner. The standard is production's "Auto Send Quotation to Contact" notification: items table with header and total rows, "PDF attached" note, closing line, "Warm regards" signature and the full footer with address and social links. `Sales Order - Pay Online` takes its wording from production's "Confirm Schedule" template (title "Confirm Your Service", button "CONFIRM SCHEDULE & PAY") and treats the delivery date as the payment due date, as the owner decided. `Invoice - Pay Online` takes the production "Invoice - To Client" wording and terms. The footer year is rendered, not typed. Both default template tests check the sign-off; 22 tests pass. Production has no Sales Order notification and its Sales Order print format is `Sales Order PD v2` while the doctype has no default print format, so the PDF uses "Standard" until a default is set (Phase 4).
 - 2026-11-30: Redesigned with the owner. The Desk email dialog could not render the two Email Templates, because it gives a template only the document's fields and they used `doc`, `payment_url` and `amount` from our code. Instead of fixing that, the owner chose ERPNext's own Payment Request email: one template in the gateway account's Default Payment Request Message, a small hook that creates the request on submit, our subject, and manual sends through Create → Payment Request. Production already sends requests this way by hand (requests 00033 to 00037), with the placeholder message "Please click on the link below to make your payment". The Phase 1 and 2 code on this branch (`9f83d9b`, `de453bb`, `acd03b8`) is replaced in the new Phase 1. The dialog fix is kept in `git stash` only for reference. Phases renumbered: 1 invoice and order, 2 payment received, 3 production.
+- 2026-11-30: Phase 1 done on the new design. `utils/customer_emails.py` now only decides and creates the request (`build_payment_request(..., send_email=True, subject=...)`); ERPNext renders and sends. Checkboxes `email_sales_invoice_payment_request` and `email_sales_order_payment_request` replace the template fields. `templates/emails/payment_request_message.html` is production's "Payment Request" Email Template with four edits: order amount due is total less advance paid; an order shows "Payment Due" on the delivery date; the "already paid" line; "order" instead of "quotation" in the PDF note; and its three `> 0` comparisons written as truthiness. Patch `set_payment_request_message` replaces `create_email_templates`. Changes from the plan: the subject uses the document's company, which is "Evergro Landscapers" on production, so it reads as the owner chose; the Ignore XSS Filter Property Setters were added after tests showed sanitising breaks the template (the production template would have broken the same way in a Payment Request). 15 tests in `test_customer_emails.py` pass; with the Property Setters removed 3 fail. `test_events` (21) and `test_payment_entry` (39) pass. `test_api` has 3 errors that fail the same way without this change. By hand on `evergro.local`: one invoice submitted with only the worker running made one request (`ACC-PRQ-2026-00116`); an invoice and an order each produced a request with our subject, the rendered message and a PDF of about 21 KB handed to ERPNext's mail queue; **Create → Payment Request** by hand on another invoice rendered the same message with ERPNext's subject. Real sending fails on the dev site's missing outgoing email account, after the request is saved. Every production Email Template was also run through the Desk email dialog against an invoice and an order: Confirm Schedule, Payment Reminder - Overdue, Payment Request, Service Feedback Request and Welcome New Client fail with `'doc' is undefined`, because the dialog passes only the document's fields. That is production data, outside this spec; reported to the owner.
