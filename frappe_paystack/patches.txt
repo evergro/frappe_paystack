@@ -15,3 +15,4 @@ frappe_paystack.patches.v15_0.abandon_expired_settlements
 frappe_paystack.patches.v15_0.route_payments_per_company
 frappe_paystack.patches.v15_0.rename_manual_override
 frappe_paystack.patches.v15_0.set_payment_request_message
+frappe_paystack.patches.v15_0.create_receipt_notification

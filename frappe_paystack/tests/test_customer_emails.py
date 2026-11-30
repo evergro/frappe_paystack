@@ -3,12 +3,15 @@
 from unittest.mock import patch
 
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 from frappe_paystack.setup import (
     ERPNEXT_DEFAULT_MESSAGE,
+    RECEIPT_NOTIFICATION,
     default_payment_request_message,
     ensure_message_fields_keep_jinja,
     ensure_payment_request_message,
+    ensure_receipt_notification,
 )
 from frappe_paystack.tests.factories import (
     TEST_COMPANY,
@@ -315,4 +318,127 @@ class TestDefaultMessage(CustomerEmailTestCase):
         self.assertEqual(
             frappe.db.get_value("Payment Gateway Account", account, "message"),
             "Staff wrote this",
+        )
+
+
+class TestPaymentReceipt(PaystackTestCase):
+    """A customer pays an invoice by bank deposit; the receipt Notification thanks them."""
+
+    # Sending the receipt commits, so the contact outlives the test's rollback.
+    transient_doctypes = [  # noqa: RUF012 - extends the base class list
+        *PaystackTestCase.transient_doctypes,
+        "Contact",
+    ]
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.bank = frappe.db.get_value(
+            "Account",
+            {"company": TEST_COMPANY, "account_type": "Bank", "is_group": 0},
+            "name",
+        )
+        for mode in ("EFT", "Bank Transfer", "Paystack", "Cash"):
+            self.ensure_mode(mode)
+
+        self.contact = self.customer_contact()
+
+        ensure_receipt_notification()
+        notification = frappe.get_doc("Notification", RECEIPT_NOTIFICATION)
+        self.addCleanup(self.switch_receipts, notification.enabled)
+        self.switch_receipts(1)
+
+        self.invoice = SalesInvoiceFactory.create(rate=1500)
+        self.addCleanup(SalesInvoiceFactory.cleanup, self.invoice)
+
+    def ensure_mode(self, mode: str) -> None:
+        if frappe.db.exists("Mode of Payment", mode):
+            return
+        frappe.get_doc(
+            {"doctype": "Mode of Payment", "mode_of_payment": mode, "type": "Bank"}
+        ).insert(ignore_permissions=True)
+        self.addCleanup(frappe.delete_doc, "Mode of Payment", mode, force=True)
+
+    def customer_contact(self) -> str:
+        """The customer's contact; Create → Payment takes the email from it."""
+        contact = frappe.get_doc(
+            {
+                "doctype": "Contact",
+                "first_name": "Receipt",
+                "last_name": "Customer",
+                "email_ids": [{"email_id": CUSTOMER_EMAIL, "is_primary": 1}],
+                "links": [{"link_doctype": "Customer", "link_name": TEST_CUSTOMER}],
+            }
+        ).insert(ignore_permissions=True)
+        return contact.name
+
+    def switch_receipts(self, enabled: int) -> None:
+        notification = frappe.get_doc("Notification", RECEIPT_NOTIFICATION)
+        notification.enabled = enabled
+        notification.save(ignore_permissions=True)
+
+    def deposit(self, mode: str, email: bool = True) -> str:
+        """Book the invoice's payment the way staff do from Create → Payment, for a bank deposit."""
+        entry = get_payment_entry("Sales Invoice", self.invoice)
+        entry.mode_of_payment = mode
+        entry.paid_to = self.bank
+        entry.reference_no = "FNB deposit 4471"
+        entry.reference_date = frappe.utils.today()
+        entry.contact_person = self.contact if email else None
+        entry.insert(ignore_permissions=True)
+        entry.submit()
+        return entry.name
+
+    def receipts_for(self, entry: str) -> list:
+        return frappe.get_all(
+            "Communication",
+            filters={
+                "reference_doctype": "Payment Entry",
+                "reference_name": entry,
+                "communication_type": "Automated Message",
+            },
+            fields=["subject", "content", "recipients"],
+        )
+
+    def test_bank_deposits_and_paystack_get_a_receipt(self):
+        for mode in ("EFT", "Bank Transfer", "Paystack"):
+            with self.subTest(mode=mode):
+                self.invoice = SalesInvoiceFactory.create(rate=1500)
+                self.addCleanup(SalesInvoiceFactory.cleanup, self.invoice)
+                entry = self.deposit(mode)
+
+                [receipt] = self.receipts_for(entry)
+                self.assertEqual(
+                    receipt.subject, f"Payment Received ✅ Thank You | {entry}"
+                )
+                self.assertIn(CUSTOMER_EMAIL, receipt.recipients)
+                self.assertIn(self.invoice, receipt.content)
+                paid = frappe.get_doc("Payment Entry", entry).get_formatted(
+                    "paid_amount"
+                )
+                self.assertIn(paid, receipt.content)
+                self.assertIn(mode, receipt.content)
+                self.assertIn("Warm regards", receipt.content)
+
+    def test_cash_gets_no_receipt(self):
+        self.assertEqual(self.receipts_for(self.deposit("Cash")), [])
+
+    def test_payment_without_contact_email_gets_no_receipt(self):
+        self.assertEqual(self.receipts_for(self.deposit("EFT", email=False)), [])
+
+    def test_switched_off_sends_nothing(self):
+        self.switch_receipts(0)
+        self.assertEqual(self.receipts_for(self.deposit("EFT")), [])
+
+    def test_setup_creates_it_switched_off_and_keeps_edits(self):
+        frappe.db.set_value("Notification", RECEIPT_NOTIFICATION, "subject", "Edited")
+        ensure_receipt_notification()
+        self.assertEqual(
+            frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "subject"),
+            "Edited",
+        )
+
+        frappe.delete_doc("Notification", RECEIPT_NOTIFICATION, force=True)
+        ensure_receipt_notification()
+        self.assertFalse(
+            frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "enabled")
         )

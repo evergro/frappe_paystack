@@ -323,6 +323,16 @@ The app sets **Ignore XSS Filter** on both message fields (Payment Gateway Accou
 
 This template is not an Email Template, so it does not appear in the **Email** dialog. The dialog gives an Email Template only the document's own fields (`name`, `customer_name`, ...), never `doc`, so a template written for the dialog must not use `doc.`.
 
+### Payment receipt
+
+A standard **Notification** called **Payment Received - Thank You** emails the customer a receipt when a Payment Entry is submitted. The app creates it on install and migrate, **switched off**, and never changes it after that. Switch it on and edit it in **Notification → Payment Received - Thank You**.
+
+- It fires for a received payment from a customer (`payment_type` Receive, `party_type` Customer) whose mode of payment is in the list in its **Condition**: EFT, Bank Transfer and Paystack. Change the list there.
+- It goes to the payment's **Contact Email**, which ERPNext fills from the payment's contact person (taken from the invoice when you use **Create → Payment**). A payment without one gets no receipt.
+- The receipt is logged in the payment's activity as an Automated Message.
+- Paystack payments booked by the webhook have no mode of payment until spec 004 Phase 4, so they get a receipt only after that.
+- The message is HTML Jinja with `doc` (the Payment Entry): `doc.party_name`, `doc.name`, `doc.get_formatted("paid_amount")`, `doc.mode_of_payment`, `doc.references`.
+
 ## After payment
 
 ### Webhook handling
