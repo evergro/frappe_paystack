@@ -245,6 +245,7 @@ frappe_paystack/
 │   │   ├── test_migration.py
 │   │   ├── test_multicurrency.py
 │   │   ├── test_needs_attention.py
+│   │   ├── test_overdue_collection.py
 │   │   ├── test_payable.py
 │   │   ├── test_payment_entry.py
 │   │   ├── test_payment_gateway.py
@@ -277,6 +278,7 @@ frappe_paystack/
 │   │   ├── customer_kind.py
 │   │   ├── invoice_emails.py
 │   │   ├── notification_settings.py
+│   │   ├── overdue_collection.py
 │   │   ├── payer_details.py
 │   │   ├── payment_request.py
 │   │   ├── portal.py

@@ -5,7 +5,7 @@
    the child template needs. Child templates fill: intro, notice, terms.
    ===================================================================== #}
 
-{% set amount_due = doc.outstanding_amount %}
+{% set amount_due = payable_amount if payable_amount is defined else doc.outstanding_amount %}
 {% set is_subscription = doc.get("subscription") %}
 
 <table border="0" width="100%" cellspacing="0" cellpadding="0" style="font-family: Verdana, Geneva, sans-serif; background-color: #f4f7f3; background-image: linear-gradient(#f4f7f3, #f4f7f3);">
@@ -64,7 +64,7 @@
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Invoice Date:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ frappe.utils.formatdate(doc.posting_date) }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ frappe.utils.formatdate(doc.get("posting_date") or doc.transaction_date) }}</td>
                             </tr>
                             {% if is_subscription %}
                             <tr>
@@ -78,7 +78,7 @@
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Due Date:</strong></td>
-                              <td style="padding: 8px 0; color: #d32f2f; font-size: 14px; font-weight: bold;">{{ frappe.utils.formatdate(doc.due_date) }}</td>
+                              <td style="padding: 8px 0; color: #d32f2f; font-size: 14px; font-weight: bold;">{{ frappe.utils.formatdate(doc.get("due_date") or doc.delivery_date) }}</td>
                             </tr>
                           </tbody>
                         </table>

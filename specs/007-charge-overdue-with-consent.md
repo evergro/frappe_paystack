@@ -1,6 +1,6 @@
 # 007 Consent box and charging overdue documents
 
-Status: Spec written. Phases 1 and 2 to build.
+Status: Phases 1 and 2 done and merged into `version-15`. Waits for the owner's push and deploy.
 
 ## Problem
 
@@ -28,6 +28,18 @@ Spec 006 charges a saved card only with recurring consent, but the box is only o
 ## Data
 
 New field on **Paystack Payment Log** and **Paystack Customer Authorization**: `consent_covers_overdue` (Check, read only, default 0). No other doctype or custom field.
+
+## API contract for the portal (lane B)
+
+The portal's card check shows `/paystack-checkout/<log>?embed=1` in an iframe, so the consent box is the checkout page's. The portal needs no call of its own. If the portal ever shows its own tick:
+
+| Thing | Value |
+| :--- | :--- |
+| Method | `frappe_paystack.api.record_consent`, POST, guest allowed, rate limited |
+| Arguments | `reference` (the Payment Log name, the last part of the checkout URL), `save_card` (0 or 1), `consent` (0 or 1) |
+| Rule | A card is kept when `save_card` is 1, the link is a subscription, or it is a card check. Keeping a card needs `consent` 1, else a validation error "Tick the box to authorise automatic charges to this card." Called before the Paystack window opens |
+| Words | `consent_text` in the checkout payload (`doc.consent_text`), built by `utils/checkout.py` `card_consent_text` (card check, one-off save) or `subscription_view` (subscription). The server stores the same words on the log and then on the card. The client never sends the text |
+| Stored | Log and card: `recurring_consent`, `consent_at`, `consent_text`, `consent_covers_overdue` |
 
 ## Phases
 
@@ -57,3 +69,6 @@ Build: the document lists, notice, charge in `collect_subscription_payments`, or
 ## Progress
 
 - 2026-12-01: Spec written.
+- 2026-12-01: Phase 1 done (`d48359c`). Changes from the plan: the one-off box is the existing "Save my card details" tick plus the consent box that appears under it; `record_consent` no longer stores a consent time without consent. 5 tests in `test_consent_box.py` and 4 Vitest tests pass; the whole Vitest suite (278 before) passes. Not checked by hand in a browser.
+- 2026-12-01: Phase 2 done. `utils/overdue_collection.py`, called at the end of `collect_subscription_payments`, so the overdue pass follows the subscription pass (oldest first inside the pass, not mixed with subscription invoices). Changes from the plan: "an open Payment Request already being paid" is read as the Payment Log, not the request, because every emailed pay link has an open Payment Request and a Pending log; a document is skipped when its log is Processed, Needs Attention, Completed or refunded, or Pending with a card on it (a charge sent) or touched in the last hour (a customer may be paying). `invoice_layout.html` reads an order's date, delivery date and `payable_amount`. 12 tests in `test_overdue_collection.py` pass; `test_invoice_emails` (34) pass; `test_subscription` keeps its 3 errors and 1 failure from before this spec (no gateway secret on the test site). Not run by hand against Paystack.
+- Production after deploy (owner): nothing new to switch on. Overdue charging runs under the same **Auto Charge Subscription Invoices** box as spec 006, so ticking it also starts overdue charging for cards ticked with the new wording. No card has that wording until customers save one again, so nothing is charged for overdue documents on the first day.

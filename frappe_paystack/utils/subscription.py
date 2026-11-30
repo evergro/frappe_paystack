@@ -150,5 +150,10 @@ def collect_subscription_payments() -> None:
                     reference_doctype=SALES_INVOICE,
                     reference_name=invoice,
                 )
+
+        # Imported here because overdue_collection builds on this module.
+        from frappe_paystack.utils.overdue_collection import collect_overdue_payments
+
+        collect_overdue_payments()
     finally:
         frappe.set_user(session_user)  # nosemgrep - restores the caller the job started as
