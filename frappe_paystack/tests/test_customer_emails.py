@@ -10,6 +10,7 @@ from frappe_paystack.setup import (
     RECEIPT_NOTIFICATION,
     default_payment_request_message,
     ensure_message_fields_keep_jinja,
+    ensure_message_is_code_editor,
     ensure_payment_request_message,
     ensure_receipt_notification,
 )
@@ -338,6 +339,25 @@ class TestDefaultMessage(CustomerEmailTestCase):
         account.message = default_payment_request_message()
         account.save(ignore_permissions=True)
 
+        self.assertEqual(
+            frappe.db.get_value("Payment Gateway Account", account.name, "message"),
+            default_payment_request_message(),
+        )
+
+    def test_message_is_an_html_code_editor_and_keeps_the_template(self):
+        """Phase 4: a Code field shows the Jinja HTML with highlighting, and saving changes nothing."""
+        ensure_message_fields_keep_jinja()
+        ensure_message_is_code_editor()
+        ensure_message_is_code_editor()  # safe to run twice
+
+        field = frappe.get_meta("Payment Gateway Account").get_field("message")
+        self.assertEqual(field.fieldtype, "Code")
+        self.assertEqual(field.options, "HTML")
+        self.assertTrue(field.ignore_xss_filter)
+
+        account = frappe.get_doc("Payment Gateway Account", gateway_account(TEST_COMPANY))
+        account.message = default_payment_request_message()
+        account.save(ignore_permissions=True)
         self.assertEqual(
             frappe.db.get_value("Payment Gateway Account", account.name, "message"),
             default_payment_request_message(),

@@ -321,6 +321,7 @@ def after_install() -> None:
     create_payment_gateway_accounts_for_existing_settings()
     create_dashboard_widgets()
     ensure_message_fields_keep_jinja()
+    ensure_message_is_code_editor()
     ensure_payment_request_message()
     ensure_receipt_notification()
 
@@ -351,6 +352,25 @@ def ensure_message_fields_keep_jinja() -> None:
             is_system_generated=False,
         )
         frappe.clear_cache(doctype=doctype)
+
+
+def ensure_message_is_code_editor() -> None:
+    """Show the account's Default Payment Request Message as an HTML code editor.
+
+    A display change on the standard field, so staff edit the Jinja HTML with highlighting.
+    """
+    for property_name, value in (("fieldtype", "Code"), ("options", "HTML")):
+        frappe.make_property_setter(
+            {
+                "doctype": "Payment Gateway Account",
+                "fieldname": "message",
+                "property": property_name,
+                "value": value,
+                "property_type": "Select" if property_name == "fieldtype" else "Text",
+            },
+            is_system_generated=False,
+        )
+    frappe.clear_cache(doctype="Payment Gateway Account")
 
 
 def ensure_receipt_notification() -> None:

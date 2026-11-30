@@ -138,7 +138,9 @@ frappe_paystack/
 │   │   └── v15/
 │   │       ├── v15_5_0.md
 │   │       ├── v15_6_0.md
-│   │       └── v15_7_0.md
+│   │       ├── v15_7_0.md
+│   │       ├── v15_8_0.md
+│   │       └── v15_9_0.md
 │   ├── config/
 │   │   ├── __init__.py
 │   │   └── desktop.py
@@ -188,7 +190,8 @@ frappe_paystack/
 │   │   │   ├── route_payments_per_company.py
 │   │   │   ├── seed_payment_log_retries.py
 │   │   │   ├── set_payment_request_message.py
-│   │   │   └── set_refunded_status.py
+│   │   │   ├── set_refunded_status.py
+│   │   │   └── show_payment_message_in_code_editor.py
 │   │   └── __init__.py
 │   ├── public/
 │   │   ├── css/
@@ -210,10 +213,10 @@ frappe_paystack/
 │   │       └── vue.global.js
 │   ├── templates/
 │   │   ├── emails/
-│   │   │   ├── payment_received.html
 │   │   │   ├── invoice_card_notice.html
 │   │   │   ├── invoice_layout.html
 │   │   │   ├── invoice_plain.html
+│   │   │   ├── payment_received.html
 │   │   │   ├── payment_request_message.html
 │   │   │   └── pos_payment_link.html
 │   │   └── __init__.py
@@ -228,15 +231,15 @@ frappe_paystack/
 │   │   ├── test_checkout_guest.py
 │   │   ├── test_checkout_lines.py
 │   │   ├── test_company_routing.py
-│   │   ├── test_consent_backfill.py
 │   │   ├── test_complete_payment.py
+│   │   ├── test_consent_backfill.py
 │   │   ├── test_correlation.py
 │   │   ├── test_customer_emails.py
 │   │   ├── test_dunning.py
 │   │   ├── test_events.py
 │   │   ├── test_factories.py
-│   │   ├── test_invoice_emails.py
 │   │   ├── test_health_cards.py
+│   │   ├── test_invoice_emails.py
 │   │   ├── test_migration.py
 │   │   ├── test_multicurrency.py
 │   │   ├── test_needs_attention.py
@@ -341,7 +344,8 @@ frappe_paystack/
 │   ├── 002-remove-unpaid-payment-logs.md
 │   ├── 003-subscription-status-on-payment.md
 │   ├── 004-reconciliation-books-lost-payments.md
-│   └── 005-charge-on-due-date.md
+│   ├── 005-charge-on-due-date.md
+│   └── 006-consent-and-invoice-emails.md
 ├── .coveragerc
 ├── .dockerignore
 ├── .flake8
