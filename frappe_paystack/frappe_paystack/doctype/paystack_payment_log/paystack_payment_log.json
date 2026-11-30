@@ -34,6 +34,7 @@
         "consent_at",
         "recurring_consent",
         "consent_text",
+        "consent_covers_overdue",
         "tab_break_v5qn",
         "errors"
     ],
@@ -258,6 +259,15 @@
             "fieldname": "consent_at",
             "fieldtype": "Datetime",
             "label": "Consent Given At",
+            "no_copy": 1,
+            "read_only": 1
+        },
+        {
+            "default": "0",
+            "description": "The wording the buyer accepted also covers charging overdue invoices and orders.",
+            "fieldname": "consent_covers_overdue",
+            "fieldtype": "Check",
+            "label": "Consent Covers Overdue Documents",
             "no_copy": 1,
             "read_only": 1
         }

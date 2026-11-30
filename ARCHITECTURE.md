@@ -234,6 +234,7 @@ frappe_paystack/
 │   │   ├── test_company_routing.py
 │   │   ├── test_complete_payment.py
 │   │   ├── test_consent_backfill.py
+│   │   ├── test_consent_box.py
 │   │   ├── test_correlation.py
 │   │   ├── test_customer_emails.py
 │   │   ├── test_dunning.py
@@ -347,7 +348,8 @@ frappe_paystack/
 │   ├── 003-subscription-status-on-payment.md
 │   ├── 004-reconciliation-books-lost-payments.md
 │   ├── 005-charge-on-due-date.md
-│   └── 006-consent-and-invoice-emails.md
+│   ├── 006-consent-and-invoice-emails.md
+│   └── 007-charge-overdue-with-consent.md
 ├── .coveragerc
 ├── .dockerignore
 ├── .flake8

@@ -201,15 +201,35 @@ def subscription_view(order: Any) -> dict:
         "consent_text": _(
             "You agree that {0} will charge your card {1} now, then {2} {3} until you cancel. "
             "You can cancel at any time via WhatsApp, email or call."
-        ).format(company, today, monthly, period),
+        ).format(company, today, monthly, period)
+        + " "
+        + overdue_consent_text(company),
     }
+
+
+def overdue_consent_text(company_name: str) -> str:
+    """The sentence every consent carries, so what the customer ticked matches what is charged."""
+    return _(
+        "You also agree that {0} may charge this card for any invoice or order that becomes overdue, "
+        "until you remove the card or cancel."
+    ).format(company_name)
+
+
+def card_consent_text(company_name: str) -> str:
+    """The wording beside the box for a card check or a card saved on a one-off payment."""
+    return _(
+        "I authorise {0} to charge this card automatically for my subscription invoices on their "
+        "due date, and for any invoice or order that becomes overdue, until I remove the card or cancel."
+    ).format(company_name)
 
 
 def checkout_view(company: str, order: Any) -> dict:
     """Return the customer-facing details the checkout page adds to the amounts."""
     customer = order.get("customer")
+    company_name = frappe.db.get_value("Company", company, "company_name") or company
     return {
-        "company_name": frappe.db.get_value("Company", company, "company_name") or company,
+        "company_name": company_name,
+        "consent_text": card_consent_text(company_name),
         "customer_name": customer_name(customer),
         "mobile": (frappe.db.get_value("Customer", customer, "mobile_no") if customer else "") or "",
         "variant": "subscription" if is_subscription(order) else "one_off",

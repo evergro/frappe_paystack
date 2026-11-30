@@ -786,45 +786,25 @@ def record_consent(reference: str, save_card: int = 0, consent: int = 0) -> bool
     """
     log = payable_log(reference)
     order = log.linked_order()
-
-    subscription = bool(order.get("subscription"))
     consent_given = cint(consent)
 
-    if subscription and not consent_given:
-        frappe.throw(_("Tick the box to authorise the recurring charge."))
-
     # A subscription is charged again next month, and a card check exists to save the card.
-    keep_card = 1 if subscription or is_card_check(log) else cint(save_card)
+    keep_card = 1 if order.get("subscription") or is_card_check(log) else cint(save_card)
 
-    values = {
-        "save_card": keep_card,
-        "recurring_consent": 1 if subscription and consent_given else 0,
-    }
+    if keep_card and not consent_given:
+        frappe.throw(_("Tick the box to authorise automatic charges to this card."))
 
-    if subscription:
-        company_name = (
-            order.get("company_name")
-            or frappe.get_cached_value(
-                "Company", order.company, "company_name"
-            )
-            or order.company
-        )
-
+    values = {"save_card": keep_card, "recurring_consent": 0, "consent_text": None, "consent_covers_overdue": 0}
+    if keep_card:
+        view = checkout_view(log.company, order)
         values.update({
+            "recurring_consent": 1,
             "consent_at": now_datetime(),
-            # The words the customer ticked: today's amount and the monthly amount, from the page's own view
-            "consent_text": checkout_view(log.company, order).get("consent_text") or _(
-                "You agree that {0} will charge your card the amount above "
-                "now and on a recurring monthly basis until you cancel. "
-                "You can cancel at any time via WhatsApp, email or call."
-            ).format(company_name),
+            # The words the customer ticked, from the page's own view
+            "consent_text": view.get("consent_text"),
+            # The Summer Special's own wording says nothing about overdue documents
+            "consent_covers_overdue": 0 if view.get("authorise") else 1,
         })
-
-    elif keep_card:
-        values["consent_at"] = now_datetime()
-
-    else:
-        values["consent_text"] = None
 
     frappe.db.set_value(
         LOG_DOCTYPE,

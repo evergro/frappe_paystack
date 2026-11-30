@@ -319,6 +319,10 @@ On a dev site, set `mute_emails` in the site config and add a default outgoing E
 
 On the invoice or order, click **Create → Payment Request** and submit it. The customer gets the same email (ERPNext's subject, `Payment Request for <name>`, which you can change before submitting).
 
+### Saving a card needs a tick
+
+Whenever a card is kept (a subscription pay link, the portal's card check, or a new card ticked "Save my card details for future payments" on a one-off payment) the checkout shows a required box: "I authorise {company} to charge this card automatically for my subscription invoices on their due date, and for any invoice or order that becomes overdue, until I remove the card or cancel." A subscription link says its own amounts first and adds "You also agree that {company} may charge this card for any invoice or order that becomes overdue, until you remove the card or cancel." Paying with a card that is already saved shows no box. The tick stores the consent, its time and the words on the card (`consent_covers_overdue` is set when the words mention overdue documents). Consents given before this change charge subscription invoices only.
+
 ### Customers who turned emails off
 
 With the Evergro portal installed, a customer can switch off **Invoices and payments** under Account > Notifications. Then the system sends them no payment link, no plain invoice and no receipt (staff can still send one by hand). The card notice, which says their card will be charged, is always sent. Without the portal every email is sent. The receipt Notification's condition ends with `and not doc.flags.is_receipt_opted_out`; a patch adds that on migrate unless staff changed the condition.

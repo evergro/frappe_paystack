@@ -483,3 +483,47 @@ describe("a card check and booking at once", () => {
 		expect(app.doc.status).toBe("Processed");
 	});
 });
+
+describe("the consent box", () => {
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("shows and is required for a card check", () => {
+		const app = mount({ card_check: 1, saved_cards: [] });
+
+		expect(app.showsConsent).toBe(true);
+		expect(app.consent).toBe(false);
+		expect(app.canSubmit).toBe(false);
+	});
+
+	it("shows for a subscription and lets Pay through once ticked", () => {
+		const app = mount({ variant: "subscription" });
+
+		expect(app.showsConsent).toBe(true);
+		app.consent = true;
+		expect(app.canSubmit).toBe(true);
+	});
+
+	it("shows on a one-off payment only when a new card is to be saved", () => {
+		const app = mount({ saved_cards: [] });
+
+		expect(app.showsConsent).toBe(false);
+		expect(app.canSubmit).toBe(true);
+
+		app.saveCard = true;
+		expect(app.showsConsent).toBe(true);
+		expect(app.canSubmit).toBe(false);
+		app.consent = true;
+		expect(app.canSubmit).toBe(true);
+	});
+
+	it("asks nothing when paying with a card that is already saved", () => {
+		const app = mount({ saved_cards: [{ name: "AUTH-1" }] });
+		app.saveCard = true;
+
+		expect(app.usesSavedCard).toBe(true);
+		expect(app.showsConsent).toBe(false);
+		expect(app.canSubmit).toBe(true);
+	});
+});
