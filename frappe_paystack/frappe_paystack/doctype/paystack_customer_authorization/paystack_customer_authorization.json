@@ -24,6 +24,10 @@
   "last4",
   "exp_month",
   "exp_year",
+  "section_break_consent",
+  "recurring_consent",
+  "consent_at",
+  "consent_text",
   "section_break_token",
   "signature",
   "authorization_code"
@@ -134,6 +138,33 @@
    "fieldname": "exp_year",
    "fieldtype": "Data",
    "label": "Expiry Year",
+   "read_only": 1
+  },
+  {
+   "fieldname": "section_break_consent",
+   "fieldtype": "Section Break",
+   "label": "Recurring Consent"
+  },
+  {
+   "default": "0",
+   "description": "The customer agreed to be charged on this card without being present. Only a card with consent is charged for a subscription invoice.",
+   "fieldname": "recurring_consent",
+   "fieldtype": "Check",
+   "label": "Recurring Payment Consent",
+   "read_only": 1
+  },
+  {
+   "description": "When the customer agreed.",
+   "fieldname": "consent_at",
+   "fieldtype": "Datetime",
+   "label": "Consent Given At",
+   "read_only": 1
+  },
+  {
+   "description": "The wording the customer accepted.",
+   "fieldname": "consent_text",
+   "fieldtype": "Small Text",
+   "label": "Recurring Consent Text",
    "read_only": 1
   },
   {

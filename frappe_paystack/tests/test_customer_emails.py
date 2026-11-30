@@ -263,7 +263,7 @@ class TestWhenToSend(CustomerEmailTestCase):
         self.assertFalse(is_payment_request_email_due(order))
 
     def test_saved_card_skips_a_subscription_invoice_but_never_an_order(self):
-        card = CustomerAuthorizationFactory.create()
+        card = CustomerAuthorizationFactory.create(recurring_consent=True)
         self.addCleanup(CustomerAuthorizationFactory.cleanup, card)
         invoice = self.invoice_doc()
         invoice.subscription = "_Test Subscription"
@@ -271,6 +271,16 @@ class TestWhenToSend(CustomerEmailTestCase):
         with patch(AUTO_CHARGE_COMPANIES, return_value=[TEST_COMPANY]):
             self.assertFalse(is_payment_request_email_due(invoice))
             self.assertTrue(is_payment_request_email_due(self.order_doc()))
+
+    def test_a_card_without_consent_still_gets_the_payment_link(self):
+        """The card from a one-off payment is not charged, so the customer must be sent the link."""
+        card = CustomerAuthorizationFactory.create()
+        self.addCleanup(CustomerAuthorizationFactory.cleanup, card)
+        invoice = self.invoice_doc()
+        invoice.subscription = "_Test Subscription"
+
+        with patch(AUTO_CHARGE_COMPANIES, return_value=[TEST_COMPANY]):
+            self.assertTrue(is_payment_request_email_due(invoice))
 
 
 class TestDefaultMessage(CustomerEmailTestCase):

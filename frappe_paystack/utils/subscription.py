@@ -15,6 +15,7 @@ from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization imp
     paystack_customer_authorization as authorizations,
 )
 from frappe_paystack.utils import log_error_for
+from frappe_paystack.utils.customer_kind import is_commercial
 
 SALES_INVOICE = "Sales Invoice"
 PAYMENT_LOG = "Paystack Payment Log"
@@ -35,6 +36,9 @@ CLAIMED_LOG_STATUSES = (
 
 # Days after its due date an invoice is still retried.
 COLLECTION_LOOKBACK_DAYS = 30
+
+# The hour of the day, site time, the collection runs. hooks.py schedules it and the card notice names it.
+COLLECTION_HOUR = 12
 
 # Invoices one collection run attempts.
 COLLECTION_LIMIT = 50
@@ -85,8 +89,13 @@ def has_open_collection(invoice: str) -> bool:
 
 
 def collectable_card(invoice: Any) -> Optional[str]:
-    """Return the newest instrument this invoice's customer can be charged on."""
-    cards = authorizations.usable_authorizations(invoice.customer, invoice.company)
+    """Return the newest card the customer agreed to be charged on; a commercial customer pays by EFT."""
+    if is_commercial(invoice.customer, invoice.company):
+        return None
+
+    cards = authorizations.usable_authorizations(
+        invoice.customer, invoice.company, has_recurring_consent=True
+    )
     return cards[0].name if cards else None
 
 

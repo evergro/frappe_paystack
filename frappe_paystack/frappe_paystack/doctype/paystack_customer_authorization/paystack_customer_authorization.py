@@ -32,6 +32,9 @@ PUBLIC_FIELDS = (
     "channel",
 )
 
+# What a log records about the customer's agreement, copied onto the card it saved.
+CONSENT_FIELDS = ("recurring_consent", "consent_at", "consent_text")
+
 
 class PaystackCustomerAuthorization(Document):
     def validate(self) -> None:
@@ -136,6 +139,24 @@ def store_authorization(
     return doc.name
 
 
+def apply_consent(authorization_name: str, log: Any) -> None:
+    """
+    Copy the recurring consent a log recorded onto the card it saved.
+
+    Consent is only ever added: a later one-off payment with the same card must
+    not take away what the customer agreed to.
+    """
+    if not log.recurring_consent:
+        return
+
+    frappe.db.set_value(
+        AUTHORIZATION_DOCTYPE,
+        authorization_name,
+        {field: log.get(field) for field in CONSENT_FIELDS},
+        update_modified=False,
+    )
+
+
 def capture_authorization(log: Any, tx: dict) -> Optional[str]:
     """Store the instrument a settled charge was paid with."""
     authorization = tx.get("authorization") or {}
@@ -149,18 +170,30 @@ def capture_authorization(log: Any, tx: dict) -> Optional[str]:
         customer = frappe.db.get_value(log.linked_doctype, log.linked_docname, "customer")
     paystack_customer = tx.get("customer") or {}
 
-    return store_authorization(
+    name = store_authorization(
         customer=customer,
         company=log.company,
         email=paystack_customer.get("email"),
         authorization=authorization,
         customer_code=paystack_customer.get("customer_code"),
     )
+    if name:
+        apply_consent(name, log)
+    return name
 
 
-def usable_authorizations(customer: str, company: Optional[str] = None) -> list:
-    """Return a customer's chargeable instruments, newest first."""
+def usable_authorizations(
+    customer: str, company: Optional[str] = None, has_recurring_consent: bool = False
+) -> list:
+    """
+    Return a customer's chargeable instruments, newest first.
+
+    A payment the customer makes themselves may use any of them. Charging with
+    nobody present needs has_recurring_consent.
+    """
     filters = {"customer": customer, "active": 1, "reusable": 1}
+    if has_recurring_consent:
+        filters["recurring_consent"] = 1
     if company:
         filters["company"] = company
 

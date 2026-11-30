@@ -237,6 +237,16 @@ class TestUsableAuthorizations(SavedCardTestCase):
         """A customer's own card is listed for them."""
         self.assertIn(self.card, self.names_for(CARD_CUSTOMER))
 
+    def test_the_consent_filter_lists_only_consented_cards(self) -> None:
+        """An unattended charge needs consent; a payment the customer makes themselves does not."""
+        self.assertIn(self.card, self.names_for(CARD_CUSTOMER))
+        self.assertEqual([], authorizations.usable_authorizations(CARD_CUSTOMER, has_recurring_consent=True))
+
+        frappe.db.set_value(AUTHORIZATION_DOCTYPE, self.card, "recurring_consent", 1)
+
+        rows = authorizations.usable_authorizations(CARD_CUSTOMER, has_recurring_consent=True)
+        self.assertEqual([self.card], [row.name for row in rows])
+
     def test_another_customers_card_is_never_listed(self) -> None:
         """Another customer's saved card is left out of the list."""
         self.assertNotIn(self.other_card, self.names_for(CARD_CUSTOMER))
@@ -321,6 +331,54 @@ class TestWebhookCapturesAuthorizations(SavedCardTestCase):
         self.settle(authorization)
 
         self.assertIn(authorization["signature"], self.stored_signatures())
+
+    def captured_consent(self, signature: str) -> dict:
+        """Return the consent stored on the card with this signature."""
+        return frappe.db.get_value(
+            AUTHORIZATION_DOCTYPE,
+            {"customer": self.customer, "signature": signature},
+            ["recurring_consent", "consent_at", "consent_text"],
+            as_dict=True,
+        )
+
+    def test_a_card_saved_with_recurring_consent_carries_it(self) -> None:
+        """The wording and time the customer accepted move onto the card that was charged."""
+        frappe.db.set_value(
+            PAYMENT_LOG,
+            self.log_name,
+            {
+                "recurring_consent": 1,
+                "consent_text": "You agree to monthly charges.",
+                "consent_at": "2026-11-01 09:00:00",
+            },
+        )
+        authorization = card_authorization()
+
+        self.settle(authorization)
+
+        consent = self.captured_consent(authorization["signature"])
+        self.assertEqual(consent.recurring_consent, 1)
+        self.assertEqual(consent.consent_text, "You agree to monthly charges.")
+        self.assertIsNotNone(consent.consent_at)
+
+    def test_a_card_saved_on_a_one_off_payment_has_no_consent(self) -> None:
+        """Saving a card to pay one invoice is not agreement to be charged again."""
+        authorization = card_authorization()
+
+        self.settle(authorization)
+
+        self.assertEqual(self.captured_consent(authorization["signature"]).recurring_consent, 0)
+
+    def test_a_one_off_payment_keeps_the_consent_the_card_already_has(self) -> None:
+        """Agreement given once is not taken away by a later one-off payment on the same card."""
+        frappe.db.set_value(PAYMENT_LOG, self.log_name, "recurring_consent", 1)
+        authorization = card_authorization()
+        self.settle(authorization)
+        frappe.db.set_value(PAYMENT_LOG, self.log_name, "recurring_consent", 0)
+
+        self.settle(authorization)
+
+        self.assertEqual(self.captured_consent(authorization["signature"]).recurring_consent, 1)
 
     def test_a_one_off_authorization_is_not_captured(self) -> None:
         """A non-reusable charge stores nothing."""

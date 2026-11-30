@@ -54,7 +54,12 @@ RENAME_PATCHES = (
 )
 
 # The patches written after the directory rename, which no former path names.
-LATER_PATCHES = ("frappe_paystack.patches.v15_0.drop_weekly_reconciliation_report",)
+LATER_PATCHES = (
+    "frappe_paystack.patches.v15_0.drop_weekly_reconciliation_report",
+    "frappe_paystack.patches.v15_0.set_payment_request_message",
+    "frappe_paystack.patches.v15_0.create_receipt_notification",
+    "frappe_paystack.patches.v15_0.backfill_authorization_consent",
+)
 
 # How many Sales Order names to walk when looking for an unreferenced one.
 ORDER_ATTEMPTS = 5

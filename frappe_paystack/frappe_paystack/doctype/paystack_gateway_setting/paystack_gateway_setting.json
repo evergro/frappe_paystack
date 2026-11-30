@@ -29,7 +29,8 @@
   "auto_charge_subscriptions",
   "section_break_customer_emails",
   "email_sales_invoice_payment_request",
-  "email_sales_order_payment_request"
+  "email_sales_order_payment_request",
+  "commercial_customer_groups"
  ],
  "fields": [
   {
@@ -174,14 +175,21 @@
    "fieldname": "email_sales_invoice_payment_request",
    "fieldtype": "Check",
    "label": "Email a Payment Request When a Sales Invoice Is Submitted",
-   "description": "Creates a Paystack Payment Request and ERPNext emails it with the invoice PDF. Skipped for credit notes, paid invoices and subscription invoices a saved card will be charged for."
+   "description": "Emails the customer their invoice with the PDF: a pay link for most, a notice that their card will be charged when a saved card with recurring consent will pay it, and the plain invoice for Commercial Customer Groups. Skipped for credit notes and paid invoices."
   },
   {
    "default": "0",
    "fieldname": "email_sales_order_payment_request",
    "fieldtype": "Check",
    "label": "Email a Payment Request When a Sales Order Is Submitted",
-   "description": "Creates a Paystack Payment Request and ERPNext emails it with the order PDF, to every customer with an email. Skipped for orders already paid in full."
+   "description": "Creates a Paystack Payment Request and ERPNext emails it with the order PDF, to every customer with an email. Skipped for orders already paid in full and for Commercial Customer Groups."
+  },
+  {
+   "description": "Customers in these groups, or any group below them, pay by EFT. They get the plain invoice email with the PDF and never a Paystack link or a Payment Request.",
+   "fieldname": "commercial_customer_groups",
+   "fieldtype": "Table MultiSelect",
+   "label": "Commercial Customer Groups",
+   "options": "Paystack Customer Group"
   }
  ],
  "links": [],
