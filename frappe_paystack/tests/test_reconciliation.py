@@ -4,6 +4,7 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import frappe
+import requests
 from frappe.utils import add_days, today
 
 from frappe_paystack import hooks
@@ -435,19 +436,37 @@ class TestTransactionLookupLogging(PaystackReconciliationTestCase):
         self.assertIn(f"/transaction/verify/{log_name}", mock_get.call_args.args[0])
 
     def test_an_unknown_reference_reads_as_unpaid(self) -> None:
-        """A 404 from verify leaves the log Pending."""
+        """A 400 "reference not found" from verify leaves the log Pending, with no error filed."""
         log_name = self.log_without_transaction_id()
+        errors_before = frappe.db.count("Error Log")
 
         with patch(
             "requests.get",
             return_value=self.paystack_response(
-                404, {"status": False, "message": "Transaction reference not found"}
+                400, {"status": False, "message": "Transaction reference not found"}
             ),
         ):
             result = self.engine.reconcile_payment(log_name)
 
         self.assertEqual(result["status"], "Pending")
         self.assertIn("nothing was paid", result["reason"])
+        self.assertEqual(frappe.db.count("Error Log"), errors_before)
+        self.assertTrue(self.request_exists(log_name, "Completed"))
+        self.assertFalse(self.request_exists(log_name, "Failed"))
+
+    def test_a_server_error_is_still_an_error(self) -> None:
+        """A 500 from verify files an Error Log and a Failed request."""
+        log_name = self.log_without_transaction_id()
+        failing = self.paystack_response(500, {"status": False, "message": "boom"})
+        failing.raise_for_status.side_effect = requests.HTTPError(response=failing)
+        errors_before = frappe.db.count("Error Log")
+
+        with patch("requests.get", return_value=failing):
+            result = self.engine.reconcile_payment(log_name)
+
+        self.assertEqual(result["status"], "Pending")
+        self.assertEqual(frappe.db.count("Error Log"), errors_before + 1)
+        self.assertTrue(self.request_exists(log_name, "Failed"))
 
     def test_a_failed_lookup_is_logged(self) -> None:
         """An unreachable Paystack files a Failed request and stays Pending."""

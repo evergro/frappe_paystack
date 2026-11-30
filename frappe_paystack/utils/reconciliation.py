@@ -8,14 +8,12 @@ from frappe import _
 from frappe.utils import flt, now, today
 
 from frappe_paystack.utils import log_integration_request, parse_paystack_response, resolve_paystack_settings
+from frappe_paystack.utils.attempts import is_unknown_reference
 
 RECONCILIATION_LOG = "Paystack Reconciliation Log"
 PAYMENT_LOG = "Paystack Payment Log"
 
 PAYSTACK_API = "https://api.paystack.co"
-
-# Paystack answers a reference it has never seen with 404.
-TRANSACTION_NOT_FOUND = 404
 
 # Amounts closer than this are treated as equal.
 AMOUNT_TOLERANCE = 0.01
@@ -242,8 +240,10 @@ class ReconciliationEngine:
             )
             raise
 
+        # A reference nobody paid is a normal answer, not a failure.
+        is_unknown = is_unknown_reference(response)
         log_integration_request(
-            status="Completed" if response.ok else "Failed",
+            status="Completed" if response.ok or is_unknown else "Failed",
             url=url,
             request_data=request_data,
             response_data=data,
@@ -251,7 +251,7 @@ class ReconciliationEngine:
             reference_docname=payment_log,
         )
 
-        if response.status_code == TRANSACTION_NOT_FOUND:
+        if is_unknown:
             return None
 
         response.raise_for_status()
