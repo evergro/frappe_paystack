@@ -43,10 +43,14 @@ doc_events = {
             "frappe_paystack.events.sales_invoice_on_submit",
             "frappe_paystack.utils.customer_emails.queue_payment_request_email",
         ],
+        "on_cancel": "frappe_paystack.utils.stale_links.on_document_cancel",
     },
     "Sales Order": {
         "on_submit": "frappe_paystack.utils.customer_emails.queue_payment_request_email",
+        "on_cancel": "frappe_paystack.utils.stale_links.on_document_cancel",
     },
+    "Payment Entry": {"on_submit": "frappe_paystack.utils.stale_links.on_payment_entry_submit"},
+    "Payment Request": {"on_cancel": "frappe_paystack.utils.stale_links.on_payment_request_cancel"},
 }
 
 
@@ -67,6 +71,7 @@ scheduler_events = {
         "frappe_paystack.utils.scheduled_jobs.run_daily_reconciliation",
         # ERPNext's Subscription raises the invoice; this collects it.
         "frappe_paystack.utils.subscription.collect_subscription_payments",
+        "frappe_paystack.utils.stale_links.remove_all_unpaid_links",
     ],
 }
 

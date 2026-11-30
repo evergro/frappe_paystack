@@ -498,13 +498,17 @@ A mismatch is resolved on the **Paystack Reconciliation Log** itself: **Resolve 
 how it was settled and marks the row **Manual Override**, which every automated pass then leaves
 alone.
 
+### Paid another way
+
+When a Sales Invoice or Sales Order is paid by bank transfer or cash, or is cancelled, or its Payment Request is cancelled, its Paystack link stops working. The check runs in the background after the save commits (`utils/stale_links.py`): it books any payment Paystack took, cancels the open Payment Request nobody is paying, and deletes the Pending Payment Logs. A log is deleted only when Paystack reports no payment, or an abandoned or failed one, on its last attempt. A log holding a capture, a Payment Entry or a payment still processing is kept. A comment on the document lists what was cancelled and deleted. A daily job runs the same check on every document that still has a Pending log.
+
 ### Scheduled jobs
 
 | Frequency | Job |
 |---|---|
 | Every 10 minutes | Re-drive captures that produced no Payment Entry |
 | Hourly | Re-drive payouts that produced no Journal Entry |
-| Daily | Reconcile the last two days; collect subscription invoices |
+| Daily | Reconcile the last two days; collect subscription invoices; stop links of documents paid another way |
 
 ## Security
 

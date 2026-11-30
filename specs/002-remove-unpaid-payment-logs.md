@@ -1,6 +1,6 @@
 # 002 Remove the payment link when a document is paid another way
 
-Status: Draft
+Status: Built, hand checks and production run pending
 
 ## Problem
 
@@ -63,3 +63,5 @@ Build: a daily scheduled job over Pending logs whose document has nothing outsta
 ## Progress
 
 - 2026-11-30: Spec written. Production clean-up done by hand the same day: ACC-PRQ-2026-00022 and ACC-PRQ-2026-00030 cancelled.
+- 2026-11-30 (lane A): Phases 1 to 3 built in `utils/stale_links.py`, with hooks for Payment Entry `on_submit`, Payment Request, Sales Invoice and Sales Order `on_cancel`, and `remove_all_unpaid_links` in `daily_long`. 13 tests in `tests/test_stale_links.py`; with the Paystack guard disabled the "took payment" and "still processing" tests fail. Changes from the plan: (1) the hooks only enqueue; the job decides, and does nothing while the document still owes money and no log's request is dead, so a part payment or a sibling request being cancelled changes nothing; (2) a Pending log with a Payment Entry or `amount_paid` is never a candidate, besides the Paystack check; (3) a Paystack error other than "not found" aborts the check and deletes nothing, and the daily job logs it per document; (4) the paid-in-full tests clear `outstanding_amount` directly instead of booking a Payment Entry, because the test company has no USD bank account. The hook list does not skip a Paystack-made Payment Entry: its request is Paid and its log Completed, so the job finds nothing to do.
+- Not yet checked by hand on `evergro.local`: make a link, pay the invoice by bank transfer, open the old link.
