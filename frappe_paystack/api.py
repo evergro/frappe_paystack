@@ -163,10 +163,10 @@ def settlement_mismatch(log: Any, request: Any) -> Optional[str]:
     )
 
 
-def settle_request(log: Any, request: Any) -> None:
-    """Book a Payment Request, recording a settlement that stopped part-way."""
+def attempt_settlement(log: Any, settle: Any) -> None:
+    """Run a settlement step, recording a failure on the log so a booked Payment Entry still gets linked."""
     try:
-        request.set_as_paid()
+        settle()
     except Exception:
         frappe.db.set_value(
             LOG_DOCTYPE,
@@ -205,11 +205,11 @@ def notify_payment_authorized(log: Any) -> None:
 
         # Webshop defines this hook to redirect the customer.
         if hasattr(request, "on_payment_authorized"):
-            request.run_method("on_payment_authorized", "Completed")
+            attempt_settlement(log, lambda: request.run_method("on_payment_authorized", "Completed"))
             request.reload()
 
         if request.status != "Paid" and not resolve_payment_entry(request.name):
-            settle_request(log, request)
+            attempt_settlement(log, request.set_as_paid)
 
         payment_entry = resolve_payment_entry(request.name)
         if payment_entry:

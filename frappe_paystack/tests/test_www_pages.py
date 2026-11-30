@@ -87,7 +87,7 @@ class TestCheckoutContext(PaystackTestCase):
         self.assertEqual(context.reference, log_name)
         payload = json.loads(context.payload)
         self.assertEqual(payload["reference"], log_name)
-        self.assertEqual(payload["customer"], "_Test Customer")
+        self.assertEqual(payload["customer_name"], "_Test Customer")
         self.assertEqual(payload["public_key"], "pk_test_123")
         self.assertTrue(payload["is_payable"])
 
@@ -124,7 +124,7 @@ class TestCheckoutContext(PaystackTestCase):
         log_name = PaymentLogFactory.create(status="Pending", amount=1000)
         self.addCleanup(PaymentLogFactory.cleanup, log_name)
 
-        with patch.object(PaystackPaymentLog, "get_data", return_value={"customer": MARKUP_NAME}):
+        with patch.object(PaystackPaymentLog, "get_public_data", return_value={"customer_name": MARKUP_NAME}):
             return self.build_context(log_name).payload
 
     def test_the_payload_cannot_close_its_script_tag(self) -> None:
@@ -136,7 +136,7 @@ class TestCheckoutContext(PaystackTestCase):
 
     def test_the_escaped_payload_still_parses(self) -> None:
         """The escapes read back as the characters they stand for."""
-        self.assertEqual(json.loads(self.markup_payload())["customer"], MARKUP_NAME)
+        self.assertEqual(json.loads(self.markup_payload())["customer_name"], MARKUP_NAME)
 
 
 class TestCheckoutPayability(PaystackTestCase):
