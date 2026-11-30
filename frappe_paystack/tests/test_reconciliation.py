@@ -10,6 +10,7 @@ from frappe.utils import add_days, today
 from frappe_paystack import hooks
 from frappe_paystack.tests.factories import (
     TEST_COMPANY,
+    cleanup_linked_payment_entries,
     UNPRIVILEGED_ROLE,
     GatewaySettingFactory,
     PaymentLogFactory,
@@ -379,6 +380,71 @@ class TestLostWebhookRecovery(PaystackReconciliationTestCase):
             result = self.engine.reconcile_payment(log_name)
 
         self.assertEqual(result["status"], "Mismatch")
+
+
+class TestReconciliationBooksLostPayments(PaystackReconciliationTestCase):
+    """A payment Paystack captured whose webhook never arrived is booked by the reconciliation."""
+
+    def setUp(self) -> None:
+        """Raise a Pending log and the transaction Paystack would report for it."""
+        super().setUp()
+        self.engine = ReconciliationEngine(TEST_COMPANY)
+        self.log_name = self.log_without_transaction_id()
+        self.invoice = frappe.db.get_value(PAYMENT_LOG, self.log_name, "linked_docname")
+        self.addCleanup(cleanup_linked_payment_entries, "Sales Invoice", self.invoice)
+
+    def transaction(self, status: str = "success") -> dict:
+        """Return the transaction Paystack reports for the log."""
+        return {
+            "id": 880011223,
+            "reference": self.log_name,
+            "status": status,
+            "amount": 100000,
+            "currency": "NGN",
+            "paid_at": f"{today()}T10:00:00.000Z",
+            "metadata": {"reference": self.log_name},
+        }
+
+    def reconcile(self, status: str = "success") -> dict:
+        """Reconcile the log against a mocked Paystack answer."""
+        transaction = self.transaction(status)
+        with (
+            patch.object(self.engine, "verify_reference", return_value=transaction),
+            patch.object(self.engine, "fetch_transaction", return_value=transaction),
+        ):
+            return self.engine.reconcile_payment(self.log_name)
+
+    def entries(self) -> list:
+        """Return the submitted Payment Entries booked against the invoice."""
+        return frappe.get_all(
+            "Payment Entry Reference",
+            filters={"reference_name": self.invoice, "docstatus": 1},
+            pluck="parent",
+        )
+
+    def test_a_captured_payment_is_booked(self) -> None:
+        """A Pending log Paystack reports as paid ends Completed, with one entry, and Reconciled."""
+        result = self.reconcile()
+
+        self.assertEqual(result["status"], "Reconciled", result)
+        self.assertEqual(frappe.db.get_value(PAYMENT_LOG, self.log_name, "status"), "Completed")
+        self.assertEqual(len(self.entries()), 1)
+        self.assertIn("reconciliation did", frappe.db.get_value(RECONCILIATION_LOG, self.log_name, "notes"))
+
+    def test_a_second_run_books_nothing_more(self) -> None:
+        """Running the reconciliation again leaves the one entry."""
+        self.reconcile()
+        result = self.reconcile()
+
+        self.assertEqual(result["status"], "Reconciled")
+        self.assertEqual(len(self.entries()), 1)
+
+    def test_an_abandoned_payment_books_nothing(self) -> None:
+        """An abandoned transaction books no entry."""
+        self.reconcile("abandoned")
+
+        self.assertEqual(self.entries(), [])
+        self.assertEqual(frappe.db.get_value(PAYMENT_LOG, self.log_name, "status"), "Pending")
 
 
 class TestTransactionLookupLogging(PaystackReconciliationTestCase):
