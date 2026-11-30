@@ -77,7 +77,10 @@ class SubscriptionTestCase(PaystackTestCase):
     def saved_card(self) -> str:
         """Store a chargeable card for the subscriber."""
         card = CustomerAuthorizationFactory.create(
-            customer=SUBSCRIBER, company=TEST_COMPANY, email=SUBSCRIBER_EMAIL
+            customer=SUBSCRIBER,
+            company=TEST_COMPANY,
+            email=SUBSCRIBER_EMAIL,
+            recurring_consent=True,
         )
         self.addCleanup(CustomerAuthorizationFactory.cleanup, card)
         return card
@@ -232,6 +235,17 @@ class TestCollectInvoice(SubscriptionTestCase):
         self.assertIsNone(self.collect(invoice))
         self.assertEqual(self.logs_for(invoice), [])
 
+    def test_a_card_without_recurring_consent_is_not_charged(self) -> None:
+        """A card saved on a one-off payment is never charged for a subscription invoice."""
+        card = CustomerAuthorizationFactory.create(
+            customer=SUBSCRIBER, company=TEST_COMPANY, email=SUBSCRIBER_EMAIL
+        )
+        self.addCleanup(CustomerAuthorizationFactory.cleanup, card)
+        invoice = self.subscription_invoice()
+
+        self.assertIsNone(self.collect(invoice))
+        self.assertEqual(self.logs_for(invoice), [])
+
     def test_an_expired_card_is_not_charged(self) -> None:
         """An expired card is skipped."""
         card = CustomerAuthorizationFactory.create(
@@ -239,6 +253,7 @@ class TestCollectInvoice(SubscriptionTestCase):
             company=TEST_COMPANY,
             exp_month="1",
             exp_year="2020",
+            recurring_consent=True,
         )
         self.addCleanup(CustomerAuthorizationFactory.cleanup, card)
         invoice = self.subscription_invoice()

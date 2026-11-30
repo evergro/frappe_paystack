@@ -1254,10 +1254,11 @@ class CustomerAuthorizationFactory:
         active: bool = True,
         exp_month: str = "12",
         exp_year: Optional[str] = None,
+        recurring_consent: bool = False,
     ) -> str:
         """Store a card authorization for a customer, returning its name.
 
-        The expiry defaults to three years ahead.
+        The expiry defaults to three years ahead. The card has no recurring consent unless asked.
         """
         CustomerFactory.create(customer_name=customer)
 
@@ -1278,6 +1279,7 @@ class CustomerAuthorizationFactory:
                 "exp_year": exp_year or str(getdate(today()).year + 3),
                 "reusable": 1 if reusable else 0,
                 "active": 1 if active else 0,
+                "recurring_consent": 1 if recurring_consent else 0,
             }
         )
         authorization.flags.ignore_permissions = True

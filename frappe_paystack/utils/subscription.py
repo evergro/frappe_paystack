@@ -85,8 +85,8 @@ def has_open_collection(invoice: str) -> bool:
 
 
 def collectable_card(invoice: Any) -> Optional[str]:
-    """Return the newest instrument this invoice's customer can be charged on."""
-    cards = authorizations.usable_authorizations(invoice.customer, invoice.company)
+    """Return the newest instrument this invoice's customer agreed to be charged on."""
+    cards = authorizations.usable_authorizations(invoice.customer, invoice.company, has_recurring_consent=True)
     return cards[0].name if cards else None
 
 
