@@ -272,6 +272,7 @@ class TestWebhookCapturesAuthorizations(SavedCardTestCase):
         super().setUp()
         self.log_name = PaymentLogFactory.create(status="Pending", amount=1000)
         self.addCleanup(PaymentLogFactory.cleanup, self.log_name)
+        frappe.db.set_value(PAYMENT_LOG, self.log_name, "save_card", 1)
         self.customer = frappe.db.get_value(
             "Sales Invoice",
             frappe.db.get_value(PAYMENT_LOG, self.log_name, "linked_docname"),
