@@ -172,6 +172,31 @@ class TestPaymentRequestEmail(CustomerEmailTestCase):
             )
         )
 
+    def test_failed_send_leaves_no_request_behind(self):
+        """A send that fails inside the request's submit undoes the request, so a retry can send."""
+        self.erpnext_enqueue.side_effect = frappe.OutgoingEmailError(
+            "no outgoing account"
+        )
+
+        send_payment_request_email("Sales Order", self.order)
+
+        self.assertEqual(
+            frappe.get_all(
+                "Payment Request",
+                filters={
+                    "reference_doctype": "Sales Order",
+                    "reference_name": self.order,
+                },
+            ),
+            [],
+        )
+        self.assertTrue(
+            frappe.db.exists(
+                "Error Log",
+                {"reference_doctype": "Sales Order", "reference_name": self.order},
+            )
+        )
+
     def test_failure_is_logged_against_the_document(self):
         with patch(
             "frappe_paystack.utils.customer_emails.build_payment_request",

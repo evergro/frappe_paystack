@@ -293,9 +293,15 @@ Switch each one on in the **Customer Emails** section of the company's enabled *
 
 The request is made in the background after the submit is saved, so a mail or gateway error never stops the document from submitting. A failure is written to the Error Log on that document. The email goes to the document's contact email, else the customer's email. A customer with neither gets a comment instead.
 
-No request is made for a credit note, a document with nothing unpaid, or a subscription invoice that the daily job will charge to a saved card. A Sales Order goes to every customer, saved card or not. If an open request already exists, nothing new is sent; use **Resend Payment Email** on the request.
+No request is made for a credit note, a document with nothing unpaid, or a subscription invoice that the daily job will charge to a saved card. A Sales Order goes to every customer, saved card or not. If an open request already exists, nothing new is sent. To send again, cancel the open request and create a new one (ERPNext hides **Resend Payment Email** once a Paystack request has its link, because its status is then Initiated). If the send fails, the request is undone and the error is logged on the document, so nothing half-sent is left behind.
 
 The subject is `Your invoice from <company> | <invoice>` or `Your order from <company> | <order>`.
+
+### Seeing the email
+
+The request's **Message** field shows the template with its Jinja, because ERPNext renders it only when it sends. The email as the customer gets it is the **Communication** in the invoice's or order's activity, and in **Email Queue**.
+
+On a dev site, set `mute_emails` in the site config and add a default outgoing Email Account. Without an outgoing account the send fails and nothing appears in the activity.
 
 ### Sending one by hand
 

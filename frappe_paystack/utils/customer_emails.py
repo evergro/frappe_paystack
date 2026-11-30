@@ -85,6 +85,8 @@ def queue_payment_request_email(doc: Any, method: str | None = None) -> None:
 
 def send_payment_request_email(doctype: str, name: str) -> None:
     """Submit an emailed Payment Request for the document, logging a failure against it."""
+    savepoint = "payment_request_email"
+    frappe.db.savepoint(savepoint)
     try:
         doc = frappe.get_doc(doctype, name)
         amount = get_payable_amount(doc)
@@ -107,9 +109,12 @@ def send_payment_request_email(doctype: str, name: str) -> None:
         ).format(doc.company, doc.name)
         build_payment_request(doc, amount, recipient, send_email=True, subject=subject)
     except Exception:  # noqa: BLE001 - a background send records its failure on the document
+        traceback = frappe.get_traceback()
+        # ERPNext sends inside the request's submit; an unsent request must not stay behind.
+        frappe.db.rollback(save_point=savepoint)
         log_error_for(
             title=f"Paystack payment request email failed: {name}",
-            message=frappe.get_traceback(),
+            message=traceback,
             reference_doctype=doctype,
             reference_name=name,
         )
