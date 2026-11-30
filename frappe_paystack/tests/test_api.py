@@ -400,10 +400,9 @@ class TestPaystackValidatePaymentLink(PaystackTestCase):
         self.addCleanup(PaymentLogFactory.cleanup, log_name)
 
         data = validate_payment_link(log_name)
-        self.assertEqual(data["reference_doctype"], "Sales Invoice")
-        self.assertEqual(data["reference_docname"], sinv_name)
         self.assertEqual(data["reference"], log_name)
-        self.assertEqual(data["customer"], CHARGE_CUSTOMER)
+        for private_key in ("reference_doctype", "reference_docname", "customer"):
+            self.assertNotIn(private_key, data)
 
     def test_validate_payment_link_returns_empty_for_nonexistent(self):
         result = validate_payment_link("NONEXISTENT-LOG-999")
@@ -1201,12 +1200,17 @@ class TestChargeWebhookCustomerEmail(PaystackTestCase):
         self.assertIsNone(process_charge_webhook_event(payload))
 
 
+def payable_stub(**values: Any) -> frappe._dict:
+    """Return a submitted document stub that carries an outstanding amount, as get_payable_amount reads it."""
+    return frappe._dict(docstatus=1, meta=frappe.get_meta("Sales Invoice"), **values)
+
+
 class TestPayableAmount(PaystackTestCase):
     """get_payable_amount mirrors ERPNext's outstanding calculation."""
 
     def test_outstanding_amount_wins(self) -> None:
         """A document with an outstanding amount is billed for exactly that."""
-        doc = frappe._dict(outstanding_amount=250, grand_total=1000, advance_paid=0)
+        doc = payable_stub(outstanding_amount=250, grand_total=1000, advance_paid=0)
 
         self.assertEqual(get_payable_amount(doc), 250)
 
@@ -1220,7 +1224,7 @@ class TestPayableAmount(PaystackTestCase):
 
     def test_a_fully_advanced_order_is_not_payable(self) -> None:
         """An order whose advances cover it is not payable again."""
-        doc = frappe._dict(outstanding_amount=0, grand_total=1000, advance_paid=1500)
+        doc = payable_stub(outstanding_amount=0, grand_total=1000, advance_paid=1500)
 
         self.assertEqual(get_payable_amount(doc), 0.0)
 
@@ -1403,6 +1407,7 @@ class StubPaymentRequest:
         self.docstatus = 1
         self.status = status
         self.outstanding_amount = 0
+        self.mode_of_payment = "Paystack"
         self.flags = frappe._dict()
         self.paid = False
 
