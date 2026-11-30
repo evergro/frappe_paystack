@@ -1,0 +1,33 @@
+{# =====================================================================
+   EVERGRO - INVOICE EMAIL FOR A CARD THAT WILL BE CHARGED
+   Context: doc (the Sales Invoice), card_description (for example "Visa card ending 4081"),
+   charge_date (formatted) and charge_time (for example "12:00").
+   There is no pay link: the card is charged for the customer.
+   ===================================================================== #}
+{% extends "frappe_paystack/templates/emails/invoice_layout.html" %}
+
+{% block intro %}
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Thank you for choosing Evergro Landscapers for your lawn and garden maintenance. Please find your invoice below.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">There is nothing for you to pay by hand: we will charge your card for this invoice.</p>
+{% endblock %}
+
+{% block notice %}
+            <!-- CARD NOTICE -->
+            <tr>
+              <td style="padding: 0 40px 25px 40px;">
+                <table border="0" width="100%" cellspacing="0" cellpadding="0">
+                  <tbody>
+                    <tr>
+                      <td style="background-color: #fff9d9; border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
+                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">&#128179; Automatic Card Payment</h2>
+                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 12px 0;">Your {{ card_description }} will be charged <strong>R{{ "{:,.2f}".format(amount_due) }}</strong> on <strong>{{ charge_date }} at {{ charge_time }}</strong>.</p>
+                        <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 0;">Want us to use a different card, or have a question about this charge? Please contact us before then, using the details below.</p>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+{% endblock %}
+
+{% block terms %}Your card is charged on the date shown above. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days may incur a 10% late fee.{% endblock %}

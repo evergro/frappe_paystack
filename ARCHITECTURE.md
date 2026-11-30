@@ -20,7 +20,7 @@ ERPNext owns the documents and the ledger. Paystack owns the card and the money.
 
 ```text
 Sales Invoice / Sales Order ──on_submit──▶ utils/customer_emails.py
-   │                                       (queues a Payment Request email, spec 001)
+   │                                       (queues the customer's email: a Payment Request, a card notice or a plain invoice, specs 001 and 006)
    ▼
 Payment Request (ERPNext) ──▶ Paystack Payment Log ──▶ /paystack-checkout/<log>
    utils/payment_request.py                                │  www/paystack-checkout, utils/checkout.py
@@ -43,7 +43,7 @@ Payment Request (ERPNext) ──▶ Paystack Payment Log ──▶ /paystack-che
                stuck at Processed ──▶ retry_stuck_settlements (every 10 min) ──▶ Needs Attention
 ```
 
-Saved cards: a settled card charge stores a **Paystack Customer Authorization**. `charge_authorization` in `utils/utils.py` charges it with no checkout. The daily `utils/subscription.py` job does this for invoices ERPNext Subscriptions raised, when **Auto Charge Subscription Invoices** is on.
+Saved cards: a settled card charge stores a **Paystack Customer Authorization**. `charge_authorization` in `utils/utils.py` charges it with no checkout. The `utils/subscription.py` job, at 12:00 site time, does this for invoices ERPNext Subscriptions raised, when **Auto Charge Subscription Invoices** is on, and only on a card whose customer ticked the recurring consent (the card carries `recurring_consent`, copied from the log that saved it).
 
 Payouts: `settlement.success` records a **Paystack Settlement** and one Journal Entry (bank, fee, suspense) in `utils/settlement.py`. Refunds: a **Paystack Refund Log** and a reversal Payment Entry on `refund.processed`.
 
@@ -57,8 +57,8 @@ Payouts: `settlement.success` records a **Paystack Settlement** and one Journal 
 | Attempts | `utils/attempts.py` | One reference per attempt, `settle_paid_attempt`, `is_unknown_reference`, `PaymentInProgress` |
 | Checkout | `utils/checkout.py`, `utils/payer_details.py`, `utils/card_check.py` | What the checkout page shows, the logged-in payer's details, the card check |
 | Payment Request | `utils/payment_request.py` | Links backed by ERPNext's Payment Request |
-| Customer emails | `utils/customer_emails.py` | The Payment Request email on submit (spec 001) |
-| Subscriptions | `utils/subscription.py` | `collectable_invoices`, `collect_subscription_payments` (daily) |
+| Customer emails | `utils/customer_emails.py`, `utils/invoice_emails.py`, `utils/customer_kind.py` | Which email a submitted invoice gets (`get_email_kind`): the Payment Request link, the card notice, or the plain invoice for Commercial Customer Groups (specs 001 and 006) |
+| Subscriptions | `utils/subscription.py`, `utils/authorization_consent.py` | `collectable_invoices`, `collect_subscription_payments` (daily at `COLLECTION_HOUR`, 12:00 site time), recurring consent on the saved card and its backfill |
 | Reconciliation | `utils/reconciliation.py` (`ReconciliationEngine`), `utils/reconciliation_api.py`, `utils/scheduled_jobs.py` | Compares logs with Paystack, writes **Paystack Reconciliation Log** |
 | Payouts | `utils/settlement.py` | Settlements, the Journal Entry, the hourly retry |
 | Sweeps | `utils/sweep.py` | Shared reporting for the retry jobs |
@@ -89,7 +89,8 @@ Payouts: `settlement.success` records a **Paystack Settlement** and one Journal 
 | :--- | :--- |
 | Every 10 minutes | `paystack_payment_log.retry_stuck_settlements` |
 | Hourly (long) | `utils.settlement.retry_unposted_settlements` |
-| Daily (long) | `utils.scheduled_jobs.run_daily_reconciliation`, `utils.subscription.collect_subscription_payments` |
+| Daily at 12:00 site time | `utils.subscription.collect_subscription_payments` |
+| Daily (long) | `utils.scheduled_jobs.run_daily_reconciliation`, `utils.stale_links.remove_all_unpaid_links` |
 
 ## Security
 
@@ -144,6 +145,7 @@ frappe_paystack/
 │   ├── frappe_paystack/
 │   │   ├── doctype/
 │   │   │   ├── paystack_customer_authorization/
+│   │   │   ├── paystack_customer_group/
 │   │   │   ├── paystack_gateway_setting/
 │   │   │   ├── paystack_payment_log/
 │   │   │   ├── paystack_reconciliation_log/
@@ -172,6 +174,7 @@ frappe_paystack/
 │   │   ├── v15_0/
 │   │   │   ├── __init__.py
 │   │   │   ├── abandon_expired_settlements.py
+│   │   │   ├── backfill_authorization_consent.py
 │   │   │   ├── backfill_payment_request.py
 │   │   │   ├── create_dashboard_widgets.py
 │   │   │   ├── create_payment_gateway.py
@@ -208,6 +211,9 @@ frappe_paystack/
 │   ├── templates/
 │   │   ├── emails/
 │   │   │   ├── payment_received.html
+│   │   │   ├── invoice_card_notice.html
+│   │   │   ├── invoice_layout.html
+│   │   │   ├── invoice_plain.html
 │   │   │   ├── payment_request_message.html
 │   │   │   └── pos_payment_link.html
 │   │   └── __init__.py
@@ -222,12 +228,14 @@ frappe_paystack/
 │   │   ├── test_checkout_guest.py
 │   │   ├── test_checkout_lines.py
 │   │   ├── test_company_routing.py
+│   │   ├── test_consent_backfill.py
 │   │   ├── test_complete_payment.py
 │   │   ├── test_correlation.py
 │   │   ├── test_customer_emails.py
 │   │   ├── test_dunning.py
 │   │   ├── test_events.py
 │   │   ├── test_factories.py
+│   │   ├── test_invoice_emails.py
 │   │   ├── test_health_cards.py
 │   │   ├── test_migration.py
 │   │   ├── test_multicurrency.py
@@ -257,9 +265,12 @@ frappe_paystack/
 │   ├── utils/
 │   │   ├── __init__.py
 │   │   ├── attempts.py
+│   │   ├── authorization_consent.py
 │   │   ├── card_check.py
 │   │   ├── checkout.py
 │   │   ├── customer_emails.py
+│   │   ├── customer_kind.py
+│   │   ├── invoice_emails.py
 │   │   ├── payer_details.py
 │   │   ├── payment_request.py
 │   │   ├── portal.py

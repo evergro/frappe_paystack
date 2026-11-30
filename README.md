@@ -76,6 +76,7 @@ gateway per company is allowed.
 | **Auto Refund on Credit Note** | See [Refunds](#refunds). |
 | **Settlement Bank Account**, **Paystack Fee Account** | See [Settlement and fees](#settlement-and-fees). |
 | **Auto Charge Subscription Invoices** | See [Subscriptions](#subscriptions). |
+| **Commercial Customer Groups** | See [Commercial customers](#commercial-customers). |
 
 A minimal working setup:
 
@@ -248,18 +249,17 @@ Charging a saved card requires the **System Manager** or **Accounts Manager** ro
 ERPNext's **Subscription** owns the billing calendar and raises the Sales Invoice. Paystack
 collects it. Pausing or cancelling the ERPNext Subscription stops the collection.
 
-Tick **Auto Charge Subscription Invoices** and a daily job charges each subscriber's newest
-usable saved card for their outstanding subscription invoices on their due date, not before. A
-declined charge is retried every day for 30 days after the due date. An invoice due the day it
-is raised is charged that night. The default is off, and
-invoices are collected by hand with **Charge saved card**.
+Tick **Auto Charge Subscription Invoices** and a job at 12:00 site time (after ERPNext has raised the day's invoices) charges each subscriber's newest usable saved card **that has recurring consent** for their outstanding subscription invoices on their due date, not before. A declined charge is retried every day for 30 days after the due date. An invoice due the day it is raised is charged at noon that day. The default is off, and invoices are collected by hand with **Charge saved card**.
+
+Recurring consent is stored on the saved card (**Paystack Customer Authorization**: `recurring_consent`, `consent_at`, `consent_text`), copied from the Payment Log of the checkout where the customer ticked the recurring-charge box. A card saved on a one-off payment, or by the portal's card check, has none. The customer can still pay with it themselves, but the job never charges it. Consent is only ever added, so a later one-off payment with the same card keeps it. The patch `backfill_authorization_consent` fills in cards saved before the card held consent, only for customers whose card-saving logs all carry consent.
 
 The job skips:
 
 - an invoice no ERPNext Subscription raised,
 - an invoice that already has a Paystack collection open or settled,
 - an invoice whose due date has not come, or came 30 or more days ago,
-- a customer with no usable card on file.
+- a customer with no usable card on file that has recurring consent,
+- a customer in a Commercial Customer Group.
 
 It attempts at most 50 invoices per company per run. A declined card is recorded against its
 own invoice and the batch carries on.
@@ -295,9 +295,19 @@ Switch each one on in the **Customer Emails** section of the company's enabled *
 
 The request is made in the background after the submit is saved, so a mail or gateway error never stops the document from submitting. A failure is written to the Error Log on that document. The email goes to the document's contact email, else the customer's email. A customer with neither gets a comment instead.
 
-No request is made for a credit note, a document with nothing unpaid, or a subscription invoice that the daily job will charge to a saved card. A Sales Order goes to every customer, saved card or not. If an open request already exists, nothing new is sent. To send again, cancel the open request and create a new one (ERPNext hides **Resend Payment Email** once a Paystack request has its link, because its status is then Initiated). If the send fails, the request is undone and the error is logged on the document, so nothing half-sent is left behind.
+No payment link is made for a credit note or a document with nothing unpaid. A subscription invoice that the noon job will charge to a saved card gets the [card notice](#card-notice) instead, and a customer in a Commercial Customer Group gets the [plain invoice](#commercial-customers). A Sales Order goes to every customer with a link, saved card or not, except Commercial customers, who get nothing. If an open request already exists, nothing new is sent. To send again, cancel the open request and create a new one (ERPNext hides **Resend Payment Email** once a Paystack request has its link, because its status is then Initiated). If the send fails, the request is undone and the error is logged on the document, so nothing half-sent is left behind.
 
 The subject is `Your invoice from <company> | <invoice>` or `Your order from <company> | <order>`.
+
+### Card notice
+
+A subscription invoice that a saved card with recurring consent will pay gets the same invoice email, without the Pay Now block and with no Payment Request or link. A box says that the customer's card ending in the last four digits will be charged the invoice amount on the due date at 12:00 (or at the next 12:00 when the due date has passed), and to contact the office first to use a different card or ask a question. The card's authorization code never appears. It is sent from `utils/invoice_emails.py` from `templates/emails/invoice_card_notice.html`, which extends `invoice_layout.html`, and has the PDF attached. The hour is `COLLECTION_HOUR` in `utils/subscription.py`, which `hooks.py` also uses for the schedule.
+
+### Commercial customers
+
+List the Customer Groups that pay by EFT in **Commercial Customer Groups** on the Paystack Gateway Setting. Customers in a listed group, or any group below it, never get a Paystack link, a Payment Request or an automatic card charge. A submitted invoice emails them the plain invoice (`templates/emails/invoice_plain.html`): the invoice details, the PDF attached and the EFT terms with the invoice number as reference. It replaces the Notification **Auto Send Invoice to Contact**, which must stay switched off or customers get two emails. A commercial Sales Order sends no payment email. The group is read from the Customer when the invoice is submitted.
+
+The same checkbox, **Email a Payment Request When a Sales Invoice Is Submitted**, switches all three invoice emails.
 
 ### Seeing the email
 

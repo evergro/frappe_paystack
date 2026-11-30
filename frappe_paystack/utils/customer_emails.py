@@ -13,6 +13,7 @@ from frappe import _
 
 from frappe_paystack.api import get_payable_amount
 from frappe_paystack.utils import log_error_for
+from frappe_paystack.utils.customer_kind import is_commercial
 from frappe_paystack.utils.payment_request import (
     build_payment_request,
     open_payment_request,
@@ -21,6 +22,11 @@ from frappe_paystack.utils.payment_request import (
 GATEWAY_DOCTYPE = "Paystack Gateway Setting"
 SALES_INVOICE = "Sales Invoice"
 SALES_ORDER = "Sales Order"
+
+# Which email a submitted document gets.
+PAYMENT_LINK = "payment link"
+CARD_NOTICE = "card notice"
+PLAIN_INVOICE = "plain invoice"
 
 # The Paystack Gateway Setting checkbox that switches each document's email on.
 SWITCH_FIELDS = {
@@ -58,24 +64,39 @@ def is_collected_by_saved_card(doc: Any) -> bool:
     return bool(collectable_card(doc))
 
 
+def get_email_kind(doc: Any) -> str | None:
+    """
+    Return which email this submitted invoice or order gets, or None for no email.
+
+    A commercial customer pays by EFT: the plain invoice, never a link. A customer whose
+    saved card will be charged gets a notice of it. Everyone else gets the payment link.
+    """
+    if doc.get("is_return") or get_payable_amount(doc) <= 0:
+        return None
+    if not is_switched_on(doc):
+        return None
+    if is_commercial(doc.get("customer"), doc.company):
+        return PLAIN_INVOICE if doc.doctype == SALES_INVOICE else None
+    return CARD_NOTICE if is_collected_by_saved_card(doc) else PAYMENT_LINK
+
+
 def is_payment_request_email_due(doc: Any) -> bool:
     """Report whether this submitted invoice or order should email the customer a Paystack link."""
-    if doc.get("is_return") or get_payable_amount(doc) <= 0:
-        return False
-    if not is_switched_on(doc):
-        return False
-    return not is_collected_by_saved_card(doc)
+    return get_email_kind(doc) == PAYMENT_LINK
 
 
 def queue_payment_request_email(doc: Any, method: str | None = None) -> None:
-    """Make the payment request once the submit commits, so a mail error never blocks it."""
-    if not is_payment_request_email_due(doc):
+    """Send the customer's email once the submit commits, so a mail error never blocks it."""
+    kind = get_email_kind(doc)
+    if not kind:
         return
 
+    job = "send_payment_request_email" if kind == PAYMENT_LINK else "send_invoice_notice"
+    module = "customer_emails" if kind == PAYMENT_LINK else "invoice_emails"
     frappe.enqueue(
-        "frappe_paystack.utils.customer_emails.send_payment_request_email",
+        f"frappe_paystack.utils.{module}.{job}",
         queue="short",
-        job_id=f"paystack_payment_request_email::{doc.doctype}::{doc.name}",
+        job_id=f"paystack_{kind.replace(' ', '_')}_email::{doc.doctype}::{doc.name}",
         deduplicate=True,
         enqueue_after_commit=True,
         doctype=doc.doctype,
@@ -105,11 +126,7 @@ def send_payment_request_email(doctype: str, name: str) -> None:
             )
             return
 
-        subject = (
-            _("Your order from {0} | {1}")
-            if doctype == SALES_ORDER
-            else _("Your invoice from {0} | {1}")
-        ).format(doc.company, doc.name)
+        subject = get_subject(doc)
         build_payment_request(doc, amount, recipient, send_email=True, subject=subject)
     except Exception:  # noqa: BLE001 - a background send records its failure on the document
         traceback = frappe.get_traceback()
@@ -121,6 +138,15 @@ def send_payment_request_email(doctype: str, name: str) -> None:
             reference_doctype=doctype,
             reference_name=name,
         )
+
+
+def get_subject(doc: Any) -> str:
+    """Return the email subject for a document, naming the company and the document."""
+    if doc.doctype == SALES_ORDER:
+        template = _("Your order from {0} | {1}")
+    else:
+        template = _("Your invoice from {0} | {1}")
+    return template.format(doc.company, doc.name)
 
 
 def customer_email(doc: Any) -> str | None:
