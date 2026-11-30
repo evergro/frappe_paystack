@@ -5,8 +5,7 @@ from typing import Any, Optional
 import frappe
 from frappe import _
 import html
-import re
-from frappe.utils import flt, formatdate, getdate, strip_html, fmt_money
+from frappe.utils import flt, fmt_money, formatdate, getdate
 
 # ERPNext has no "service" Address type; this is the one a service address is filed under.
 BILLING_ADDRESS_TYPE = "Billing"
@@ -39,21 +38,17 @@ def address_text(customer, address_type=None, preferred_shipping=False):
         filters["address_type"] = address_type
     if preferred_shipping:
         filters["is_shipping_address"] = 1
-    rows = frappe.get_all("Address", filters=filters, fields=["address_line1", "city", "pincode"], order_by="modified desc", limit_page_length=1)
+    fields = ["address_line1", "address_line2", "city", "pincode"]
+    rows = frappe.get_all("Address", filters=filters, fields=fields, order_by="modified desc", limit_page_length=1)
     if not rows:
         return ""
-    return ", ".join(p for p in (rows[0].address_line1, rows[0].city, rows[0].pincode) if p)
+    # address_line2 holds the suburb.
+    return ", ".join(rows[0][field] for field in fields if rows[0][field])
 
 def service_address(customer):
     """A Shipping-type address first; else the billing address marked as the preferred shipping address."""
     return address_text(customer, SERVICE_ADDRESS_TYPE) or address_text(customer, preferred_shipping=True)
  
-def bullets(text):
-    """Item description to clean bullet lines: block tags become line breaks, entities such as &amp; are decoded."""
-    text = re.sub(r"(?i)</?(li|div|p|br|ul|ol|h[1-6]|tr)[^>]*>", "\n", text or "")
-    lines = [html.unescape(strip_html(line)).strip(" -\u2022\t") for line in text.splitlines()]
-    return [line for line in lines if line]
-
 def is_subscription(order: Any) -> bool:
     """Report whether the document is an invoice an ERPNext Subscription raised."""
     return bool(order.get("subscription"))
@@ -63,9 +58,9 @@ def order_lines(order):
     lines = []
     recurring = subscription_view(order).get("recurring_items") or []
     for row in order.get("items") or []:
+        # Only the item name: a full description makes the checkout too long to read on a phone.
         name = html.unescape(row.item_name or row.item_code)
-        parts = [b for b in bullets(row.description) if b != name]
-        lines.append({"name": name, "description": parts[0] if len(parts) == 1 else "", "bullets": parts if len(parts) > 1 else [],
+        lines.append({"name": name, "description": "", "bullets": [],
                       "qty": flt(row.qty), "amount": flt(row.amount), "recurring": 1 if row.get("item_code") in recurring else 0, "amount_text": fmt_money(flt(row.amount), currency=order.currency)})
     return lines
 
