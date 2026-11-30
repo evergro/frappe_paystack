@@ -67,6 +67,14 @@ Build: `payment_received_modes`, and a standard Notification on Payment Entry (S
 
 Check automatically: tests for each mode, a mode not in the list, a Paystack payment booked by the webhook. Check by hand: book an EFT Payment Entry and a Paystack test payment on `evergro.local`, read the Email Queue.
 
+### Phase 4: Easier editing of the payment email (built last)
+
+Asked for by the owner on 2026-11-30, to be built after everything else in `order.md`. Today the template is found only through **Payment Gateway Account → Default Payment Request Message**, a small plain-text box holding about 22 KB of HTML.
+
+Build: an **Edit payment email** button in the Customer Emails section of Paystack Gateway Setting that opens the company's Paystack Payment Gateway Account at that field; a Property Setter that shows **Default Payment Request Message** as a Code field with HTML highlighting (a display change on a standard field, no new field; Code fields are never sanitised).
+
+Check automatically: a test that the Property Setter is in place after setup and that saving the account keeps the template unchanged. Check by hand: on `evergro.local` open Paystack Gateway Setting, click the button, edit the template in the code editor, save, submit an invoice and read the Communication.
+
 ### Phase 3: Production
 
 Ask first. Put the template into the production gateway account's Default Payment Request Message, tick the boxes, deploy, submit one real invoice to a staff address.
