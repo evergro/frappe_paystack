@@ -24,6 +24,7 @@ from frappe_paystack.utils.customer_emails import (
     get_email_kind,
     queue_payment_request_email,
 )
+from frappe_paystack.utils.notification_settings import is_email_allowed
 from frappe_paystack.utils.customer_kind import commercial_groups, is_commercial
 from frappe_paystack.utils.invoice_emails import (
     get_next_charge_date,
@@ -102,7 +103,7 @@ class InvoiceEmailTestCase(base.CustomerEmailTestCase):
 
 
 class TestNotificationSettings(InvoiceEmailTestCase):
-    """A customer who turned invoice emails off in the portal (portal spec 018)."""
+    """A customer who turned Invoices and payments off in the portal (portal spec 018)."""
 
     def turn_invoice_emails_off(self) -> None:
         save_settings(TEST_CUSTOMER, "email", {"invoices": False})
@@ -114,30 +115,33 @@ class TestNotificationSettings(InvoiceEmailTestCase):
 
         self.assertEqual(get_email_kind(self.subscription_invoice()), PAYMENT_LINK)
 
-    def test_an_opt_out_gets_no_payment_link_for_an_invoice_or_an_order(self):
+    def test_the_invoice_email_always_goes_out_even_after_an_opt_out(self):
+        """The terms rely on the customer receiving the invoice (owner, 2026-12-01)."""
         self.turn_invoice_emails_off()
 
-        self.assertIsNone(get_email_kind(frappe.get_doc("Sales Invoice", self.invoice)))
-        self.assertIsNone(get_email_kind(frappe.get_doc("Sales Order", self.order)))
+        self.assertEqual(get_email_kind(frappe.get_doc("Sales Invoice", self.invoice)), PAYMENT_LINK)
+        self.assertEqual(get_email_kind(frappe.get_doc("Sales Order", self.order)), PAYMENT_LINK)
 
-    def test_an_opt_out_gets_no_plain_invoice(self):
+    def test_the_plain_invoice_always_goes_out_even_after_an_opt_out(self):
         self.make_commercial()
         self.turn_invoice_emails_off()
 
-        self.assertIsNone(get_email_kind(frappe.get_doc("Sales Invoice", self.invoice)))
+        self.assertEqual(get_email_kind(frappe.get_doc("Sales Invoice", self.invoice)), PLAIN_INVOICE)
 
     def test_the_card_notice_is_always_sent(self):
-        """It tells the customer about a charge on their card, so it is not optional."""
         self.give_card(consent=True)
         self.turn_invoice_emails_off()
 
         self.assertEqual(get_email_kind(self.subscription_invoice()), CARD_NOTICE)
 
-    def test_without_the_portal_every_email_is_allowed(self):
+    def test_without_the_portal_every_optional_email_is_allowed(self):
         self.turn_invoice_emails_off()
 
-        with patch("frappe_paystack.utils.notification_settings.frappe.get_installed_apps", return_value=["erpnext"]):
-            self.assertEqual(get_email_kind(self.subscription_invoice()), PAYMENT_LINK)
+        self.assertFalse(is_email_allowed(TEST_CUSTOMER, "invoices"))
+        with patch(
+            "frappe_paystack.utils.notification_settings.frappe.get_installed_apps", return_value=["erpnext"]
+        ):
+            self.assertTrue(is_email_allowed(TEST_CUSTOMER, "invoices"))
 
 
 class TestWhichEmail(InvoiceEmailTestCase):

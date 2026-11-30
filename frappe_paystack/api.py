@@ -794,7 +794,7 @@ def record_consent(reference: str, save_card: int = 0, consent: int = 0) -> bool
     if keep_card and not consent_given:
         frappe.throw(_("Tick the box to authorise automatic charges to this card."))
 
-    values = {"save_card": keep_card, "recurring_consent": 0, "consent_text": None, "consent_covers_overdue": 0}
+    values = {"save_card": keep_card, "recurring_consent": 0, "consent_text": None}
     if keep_card:
         view = checkout_view(log.company, order)
         values.update({
@@ -802,8 +802,6 @@ def record_consent(reference: str, save_card: int = 0, consent: int = 0) -> bool
             "consent_at": now_datetime(),
             # The words the customer ticked, from the page's own view
             "consent_text": view.get("consent_text"),
-            # The Summer Special's own wording says nothing about overdue documents
-            "consent_covers_overdue": 0 if view.get("authorise") else 1,
         })
 
     frappe.db.set_value(

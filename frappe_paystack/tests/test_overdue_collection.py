@@ -23,10 +23,8 @@ class TestOverdueCollection(InvoiceEmailTestCase):
     def make_overdue(self, invoice: str, days: int = 3) -> None:
         frappe.db.set_value("Sales Invoice", invoice, "due_date", add_days(today(), -days))
 
-    def give_covering_card(self, covers: bool = True) -> str:
-        card = self.give_card(consent=True)
-        frappe.db.set_value("Paystack Customer Authorization", card, "consent_covers_overdue", int(covers))
-        return card
+    def give_covering_card(self) -> str:
+        return self.give_card(consent=True)
 
     def run_job(self) -> list:
         with patch.object(overdue, "auto_charge_companies", return_value=[TEST_COMPANY]), patch(
@@ -79,12 +77,26 @@ class TestOverdueCollection(InvoiceEmailTestCase):
         with patch.object(overdue, "get_overdue_documents", return_value=[("Sales Invoice", self.invoice)]):
             self.assertEqual(self.run_job(), [])
 
-    def test_a_consent_that_never_mentioned_overdue_documents_is_not_used(self):
-        self.give_covering_card(covers=False)
+    def test_a_card_without_consent_is_not_charged(self):
+        self.give_card(consent=False)
         self.record_notice(days_ago=1)
         with patch.object(overdue, "get_overdue_documents", return_value=[("Sales Invoice", self.invoice)]):
             self.assertEqual(self.run_job(), [])
         self.assertEqual(self.mail.call_count, 0)
+
+    def test_an_earlier_consent_covers_overdue_documents(self):
+        """Consents from before the overdue wording (the spec 006 backfill) count (owner, 2026-12-01)."""
+        card = self.give_card(consent=True)
+        frappe.db.set_value("Paystack Customer Authorization", card, "consent_text", "You agree to monthly charges.")
+        self.assertEqual(overdue.get_overdue_card(frappe.get_doc("Sales Invoice", self.invoice)), card)
+
+    def test_the_look_back_window_is_a_setting_that_defaults_to_60_days(self):
+        self.assertEqual(frappe.db.get_value("Paystack Gateway Setting", self.gateway, "collection_lookback_days"), 60)
+        frappe.db.set_value("Sales Invoice", self.invoice, "due_date", add_days(today(), -50))
+        self.assertIn(("Sales Invoice", self.invoice), overdue.get_overdue_documents(TEST_COMPANY))
+
+        frappe.db.set_value("Paystack Gateway Setting", self.gateway, "collection_lookback_days", 30)
+        self.assertNotIn(("Sales Invoice", self.invoice), overdue.get_overdue_documents(TEST_COMPANY))
 
     def test_a_commercial_customer_is_never_charged(self):
         self.give_covering_card()

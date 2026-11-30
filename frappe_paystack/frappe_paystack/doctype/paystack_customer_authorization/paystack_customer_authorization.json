@@ -28,7 +28,6 @@
   "recurring_consent",
   "consent_at",
   "consent_text",
-  "consent_covers_overdue",
   "section_break_token",
   "signature",
   "authorization_code"
@@ -166,14 +165,6 @@
    "fieldname": "consent_text",
    "fieldtype": "Small Text",
    "label": "Recurring Consent Text",
-   "read_only": 1
-  },
-  {
-   "default": "0",
-   "description": "The wording the customer accepted also covers charging overdue invoices and orders. Earlier consents do not, so they are never used for those.",
-   "fieldname": "consent_covers_overdue",
-   "fieldtype": "Check",
-   "label": "Consent Covers Overdue Documents",
    "read_only": 1
   },
   {

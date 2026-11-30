@@ -27,7 +27,7 @@ from frappe_paystack.utils.customer_kind import is_commercial
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
     COLLECTION_LIMIT,
-    COLLECTION_LOOKBACK_DAYS,
+    get_lookback_days,
     PAYMENT_LOG,
     SALES_INVOICE,
     auto_charge_companies,
@@ -50,7 +50,7 @@ LINK_IN_USE_MINUTES = 60
 def get_overdue_documents(company: str) -> list[tuple[str, str]]:
     """Return (doctype, name) pairs for the company's overdue invoices and orders, oldest first."""
     today = nowdate()
-    first_day = add_days(today, -COLLECTION_LOOKBACK_DAYS + 1)
+    first_day = add_days(today, -get_lookback_days(company) + 1)
     invoices = frappe.get_all(
         SALES_INVOICE,
         filters={
@@ -83,7 +83,7 @@ def get_overdue_documents(company: str) -> list[tuple[str, str]]:
 
 
 def get_overdue_card(doc: Any) -> str | None:
-    """Return the newest card whose consent covers overdue documents, never for a commercial customer."""
+    """Return the newest consented card, never for a commercial customer."""
     if is_commercial(doc.customer, doc.company):
         return None
 
@@ -91,7 +91,6 @@ def get_overdue_card(doc: Any) -> str | None:
         doc.customer,
         doc.company,
         has_recurring_consent=True,
-        covers_overdue_documents=True,
     )
     return cards[0].name if cards else None
 

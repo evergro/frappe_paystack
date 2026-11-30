@@ -33,7 +33,7 @@ PUBLIC_FIELDS = (
 )
 
 # What a log records about the customer's agreement, copied onto the card it saved.
-CONSENT_FIELDS = ("recurring_consent", "consent_at", "consent_text", "consent_covers_overdue")
+CONSENT_FIELDS = ("recurring_consent", "consent_at", "consent_text")
 
 
 class PaystackCustomerAuthorization(Document):
@@ -149,11 +149,6 @@ def apply_consent(authorization_name: str, log: Any) -> None:
     if not log.recurring_consent:
         return
 
-    # A later consent without the overdue sentence must not take that cover away.
-    already_covers = frappe.db.get_value(AUTHORIZATION_DOCTYPE, authorization_name, "consent_covers_overdue")
-    if already_covers and not log.get("consent_covers_overdue"):
-        return
-
     frappe.db.set_value(
         AUTHORIZATION_DOCTYPE,
         authorization_name,
@@ -191,20 +186,16 @@ def usable_authorizations(
     customer: str,
     company: Optional[str] = None,
     has_recurring_consent: bool = False,
-    covers_overdue_documents: bool = False,
 ) -> list:
     """
     Return a customer's chargeable instruments, newest first.
 
     A payment the customer makes themselves may use any of them. Charging with
-    nobody present needs has_recurring_consent, and charging an overdue invoice or order
-    needs the consent to say so (covers_overdue_documents).
+    nobody present needs has_recurring_consent.
     """
     filters = {"customer": customer, "active": 1, "reusable": 1}
     if has_recurring_consent:
         filters["recurring_consent"] = 1
-    if covers_overdue_documents:
-        filters["consent_covers_overdue"] = 1
     if company:
         filters["company"] = company
 
