@@ -1,0 +1,157 @@
+(function () {
+  var C = { wa: "27829254447", disc: 0.25, r1: 1, min: 315, max: 495,
+    prices: { Basic: [200, 400, 600], Standard: [300, 500, 700], Complete: [400, 600, 800] },
+    plans: { Basic: "Weekly mowing, edging, trimming and tidy-up", Standard: "<b>Everything in Basic, plus:</b> pavement weed control", Complete: "<b>Everything in Standard, plus:</b> bed turning and shrub trimming" },
+    tag: { Basic: "For a neat, mown lawn", Standard: "For a lawn with clean paving", Complete: "For a garden that’s always show-ready" },
+    std: ["sky city", "milano", "leopards rest", "leopard's rest"], cust: ["nigel", "heidelberg", "alberton"] };
+  var L = { long: { vb: [236, 368], z1: [[75, 1, 160, 58]], z2: [[1, 62, 234, 79]], h: [58, 141, 135, 86], z3: [[1, 228, 234, 139]] },
+    wide: { vb: [368, 236], z1: [[120, 1, 247, 36]], z2: [[1, 40, 366, 52]], h: [90, 92, 188, 60], z3: [[1, 153, 366, 82]] },
+    compact: { vb: [236, 236], z1: [[75, 1, 160, 36]], z2: [[1, 40, 234, 52]], h: [58, 92, 120, 50], z3: [[1, 145, 234, 90]] },
+    side: { vb: [300, 260], z1: [[100, 1, 199, 36]], z2: [[1, 40, 298, 70]], h: [1, 110, 110, 100], z3: [[112, 110, 187, 149], [1, 211, 110, 48]] } };
+  var NAMES = { long: "Long yard", wide: "Wide yard", compact: "House fills the yard", side: "House to one side" };
+  var ZN = { 1: "Outside the gate", 2: "Front yard", 3: "Back yard" };
+  var S = { addr: "", lat: null, lng: null, kind: "", area: null, layout: "long", zones: { 1: 0, 2: 0, 3: 0 }, plan: "Standard", lead: "", tracing: false };
+  var $ = function (i) { return document.getElementById(i); };
+  var map, marker, geo, poly, pts = [];
+  function show(id, pct) {
+    document.querySelectorAll(".ss section").forEach(function (s) { s.classList.toggle("on", s.id === id); });
+    $("prog").hidden = pct == null; if (pct != null) $("prog").firstChild.style.width = pct + "%"; window.scrollTo(0, 0);
+  }
+  function post(fn, data) {
+    data.promo = "SUMMER26"; data.src = window.SS.src;
+    return fetch("/api/method/frappe_paystack.api." + fn, { method: "POST", headers: { "Content-Type": "application/json", "X-Frappe-CSRF-Token": window.SS.csrf }, body: JSON.stringify(data) })
+      .then(function (r) { return r.json(); }).then(function (j) { return j.message || { ok: false, message: "Something went wrong. Please try again." }; })
+      .catch(function () { return { ok: false, message: "Network problem. Please try again." }; });
+  }
+  function classify(t) {
+    t = t.toLowerCase();
+    if (C.std.some(function (a) { return t.indexOf(a) > -1; })) return "std";
+    if (C.cust.some(function (a) { return t.indexOf(a) > -1; })) return "custom";
+    return "out";
+  }
+  /* ---------- Maps ---------- */
+  window.initSS = function () {
+    geo = new google.maps.Geocoder();
+    map = new google.maps.Map($("map"), { center: { lat: -26.27, lng: 28.12 }, zoom: 12, mapTypeId: "hybrid", streetViewControl: false, fullscreenControl: false });
+    marker = new google.maps.Marker({ map: map, draggable: true });
+    marker.addListener("dragend", function () {
+      var l = marker.getPosition(); S.lat = l.lat(); S.lng = l.lng();
+      geo.geocode({ location: l }, function (r, s) { if (s === "OK" && r[0]) { S.addr = r[0].formatted_address; $("addr").value = S.addr; classifyAndBanner(r[0].formatted_address + " " + r[0].address_components.map(function (c) { return c.long_name; }).join(" ")); } });
+    });
+    map.addListener("click", function (e) { if (S.tracing) { pts.push(e.latLng); drawPoly(); } });
+    autocomplete();
+  };
+  function autocomplete() {
+    google.maps.importLibrary("places").then(function (lib) {
+      var el = new lib.PlaceAutocompleteElement({ includedRegionCodes: ["za"] });
+      $("ac").appendChild(el); $("addr").style.display = "none";
+      var h = function (e) {
+        var p = e.placePrediction ? e.placePrediction.toPlace() : e.place;
+        p.fetchFields({ fields: ["formattedAddress", "location", "addressComponents"] }).then(function () {
+          var comp = (p.addressComponents || []).map(function (c) { return c.longText; }).join(" ");
+          place(p.formattedAddress, p.location.lat(), p.location.lng(), comp);
+        });
+      };
+      el.addEventListener("gmp-select", h); el.addEventListener("gmp-placeselect", h);
+    }).catch(function () { $("ac").innerHTML = ""; });
+  }
+  function find() {
+    var q = $("addr").value.trim(); if (q.length < 4 || !geo) return;
+    geo.geocode({ address: q + ", Gauteng, South Africa", region: "za" }, function (r, s) {
+      if (s !== "OK" || !r.length) { alert("We couldn’t find that address. Please check it."); return; }
+      var l = r[0].geometry.location;
+      place(r[0].formatted_address, l.lat(), l.lng(), r[0].address_components.map(function (c) { return c.long_name; }).join(" "));
+    });
+  }
+  function place(addr, lat, lng, comp) {
+    S.addr = addr; S.lat = lat; S.lng = lng; $("addr").value = addr;
+    var k = classify(addr + " " + comp);
+    if (k === "out") { show("outside"); return; }
+    show("pin", 33); $("pinH").textContent = "Confirm your pin";
+    var ll = { lat: lat, lng: lng }; map.setCenter(ll); map.setZoom(19); marker.setPosition(ll);
+    setKind(k);
+  }
+  function classifyAndBanner(t) { var k = classify(t); if (k === "out") { $("banner").className = "ev-alert ev-alert--warning"; $("banner").textContent = "That spot is outside our service area."; $("stdOpts").hidden = true; return; } setKind(k); }
+  function setKind(k) {
+    S.kind = k; var std = k === "std";
+    $("banner").className = "ev-alert ev-alert--success"; $("banner").textContent = std ? "Great news, we service your area." : "We service your area. We’ll calculate a custom price for your yard.";
+    $("stdOpts").hidden = !std; $("goPin").textContent = std ? "Calculate automatically" : "Get my price";
+  }
+  /* ---------- Tracing ---------- */
+  function drawPoly() {
+    if (poly) poly.setMap(null);
+    poly = new google.maps.Polygon({ map: map, paths: pts, strokeColor: "#8BC53F", fillColor: "#8BC53F", fillOpacity: 0.35, strokeWeight: 2 });
+    if (pts.length > 2) { S.area = Math.round(google.maps.geometry.spherical.computeArea(pts)); $("areaOut").textContent = "About " + S.area + " m²"; $("goPin").textContent = "Continue with my traced yard"; }
+  }
+  $("trace").onclick = function () { S.tracing = !S.tracing; $("tools").hidden = !S.tracing; $("trace").textContent = S.tracing ? "Done tracing" : "Trace my yard (more accurate)"; if (S.tracing) { map.setMapTypeId("satellite"); alert("Tap each corner of your stand on the map."); } };
+  $("undo").onclick = function () { pts.pop(); drawPoly(); if (pts.length < 3) { S.area = null; $("areaOut").textContent = ""; } };
+  $("clear").onclick = function () { pts = []; S.area = null; if (poly) poly.setMap(null); $("areaOut").textContent = ""; $("goPin").textContent = "Calculate automatically"; };
+  /* ---------- Details and lead ---------- */
+  $("find").onclick = find; $("addr").onkeydown = function (e) { if (e.key === "Enter") find(); };
+  $("editAddr").onclick = $("editAddr2").onclick = function () { show("landing"); };
+  function contact() {
+    var d = { name: $("name").value.trim(), phone: $("phone").value.trim(), email: $("email").value.trim(), website: $("website").value };
+    if (d.name.length < 2 || d.phone.replace(/\D/g, "").length < 9 || !/^\S+@\S+\.\S+$/.test(d.email)) { alert("Please enter your name, cell number and a valid email."); return null; }
+    return d;
+  }
+  function leadData(d, extra) { return Object.assign({ address: S.addr, lat: S.lat, lng: S.lng, kind: S.kind, traced_area: S.area }, d, extra || {}); }
+  $("goPin").onclick = function () {
+    var d = contact(); if (!d) return;
+    if (S.kind === "std" && S.area && (S.area < C.min || S.area > C.max)) S.kind = "custom";
+    if (S.kind === "custom") {
+      show("loading", 50); var t0 = Date.now();
+      post("summer_lead", leadData(d, { stage: "Custom price" })).then(function (r) {
+        setTimeout(function () {
+          $("waCustom").href = "https://wa.me/" + C.wa + "?text=" + encodeURIComponent("Hi Evergro, I requested a custom price for " + S.addr + ".");
+          show("custom", 100);
+        }, Math.max(0, 3000 - (Date.now() - t0)));
+      }); return;
+    }
+    post("summer_lead", leadData(d, { stage: "Details" })).then(function (r) { if (r.lead) S.lead = r.lead; });
+    layouts(); show("layout", 50);
+  };
+  $("joinWait").onclick = function () {
+    var d = { name: prompt("Your name"), phone: prompt("Your cell number"), email: prompt("Your email (optional)") || "" };
+    if (!d.name || !d.phone) return; post("summer_lead", leadData(d, { stage: "Waitlist", kind: "out", waitlist: 1 })).then(function () { $("outMsg").innerHTML = "<p><b>Thanks, you’re on the list.</b></p>"; });
+  };
+  /* ---------- Yard drawings ---------- */
+  function svg(key, interactive) {
+    var g = L[key], h = g.h, x = h[0], y = h[1], w = h[2], hh = h[3], s = "";
+    s += '<svg viewBox="0 0 ' + g.vb[0] + " " + g.vb[1] + '" role="group"><rect width="' + g.vb[0] + '" height="' + g.vb[1] + '" fill="#fff" stroke="#8BC53F" stroke-width="2"/>';
+    [1, 2, 3].forEach(function (n) { s += "<g " + (interactive ? 'id="z' + n + '" class="z" tabindex="0" role="checkbox" aria-label="' + ZN[n] + '"' : "") + ">"; g["z" + n].forEach(function (r) { s += '<rect x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" fill="#e7f5ec"/>'; }); s += "</g>"; });
+    s += '<g fill="#fff" stroke="#06391f"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '"/><path fill="none" d="M' + x + " " + y + "L" + (x + .2 * w) + " " + (y + .5 * hh) + "L" + x + " " + (y + hh) + "M" + (x + .2 * w) + " " + (y + .5 * hh) + "H" + (x + .8 * w) + "M" + (x + w) + " " + y + "L" + (x + .8 * w) + " " + (y + .5 * hh) + "L" + (x + w) + " " + (y + hh) + '"/></g>';
+    if (interactive) { var a = g.z1[0], b = g.z2[0], c = g.z3[0]; s += '<g font-size="11" font-weight="700" fill="#06391f" text-anchor="middle" pointer-events="none"><text x="' + (a[0] + a[2] / 2) + '" y="' + (a[1] + a[3] / 2 + 4) + '">Outside the gate</text><text x="' + (b[0] + b[2] / 2) + '" y="' + (b[1] + b[3] / 2 + 4) + '">Front yard</text><text x="' + (c[0] + c[2] / 2) + '" y="' + (c[1] + c[3] / 2 + 4) + '">' + (key === "side" ? "Back and side yard" : "Back yard") + "</text></g>"; }
+    return s + "</svg>";
+  }
+  function layouts() { $("layGrid").innerHTML = Object.keys(L).map(function (k) { return '<button data-k="' + k + '">' + svg(k, false) + "<div>" + NAMES[k] + "</div></button>"; }).join(""); }
+  $("layGrid").onclick = function (e) { var b = e.target.closest("button"); if (b) { S.layout = b.dataset.k; renderPrice(true); show("price", 66); } };
+  $("changeLay").onclick = function () { show("layout", 50); };
+  /* ---------- Price ---------- */
+  function n() { return S.zones[1] + S.zones[2] + S.zones[3]; }
+  function money(v) { return "R" + (Math.round(v * 100) / 100).toLocaleString("en-ZA", { minimumFractionDigits: v % 1 ? 2 : 0 }); }
+  function renderPrice(rebuild) {
+    if (rebuild) { $("yardBox").innerHTML = svg(S.layout, true); [1, 2, 3].forEach(function (z) { var e = $("z" + z); e.onclick = function () { S.zones[z] = S.zones[z] ? 0 : 1; renderPrice(); }; e.onkeydown = function (v) { if (v.key === " " || v.key === "Enter") { v.preventDefault(); e.onclick(); } }; }); }
+    [1, 2, 3].forEach(function (z) { var g = $("z" + z); g.setAttribute("aria-checked", S.zones[z] ? "true" : "false"); g.querySelectorAll("rect").forEach(function (r) { r.setAttribute("fill", S.zones[z] ? "#8BC53F" : "#e7f5ec"); }); });
+    var c = n(); $("zSum").innerHTML = "<b>" + (c ? [1, 2, 3].filter(function (z) { return S.zones[z]; }).map(function (z) { return ZN[z]; }).join(" + ") : "No area selected") + "</b>";
+    $("plans").innerHTML = Object.keys(C.prices).map(function (p) { return '<div class="pl' + (S.plan === p ? " on" : "") + '" data-p="' + p + '">' + (p === "Standard" ? '<span class="tg">MOST POPULAR</span>' : "") + "<h3>" + p + '</h3><small>' + C.tag[p] + '</small><div class="pr">' + (c ? money(C.prices[p][c - 1]) + "<small> /month</small>" : "<small>From " + money(C.prices[p][0]) + "</small>") + '</div><div class="ft">' + C.plans[p] + "</div></div>"; }).join("");
+    var m = c ? C.prices[S.plan][c - 1] : 0, first = m * (1 - C.disc), later = first - C.r1, d = $("date").value;
+    $("auth").innerHTML = c ? "You pay <b>R1 today</b> to verify your card. On your first cut (" + (d ? $("date").selectedOptions[0].text : "your chosen date") + ") we charge <b>" + money(later) + "</b>, your first month after the free first cut. Then <b>" + money(m) + "</b> a month, weekly visits." : "Select the parts of your yard with grass to see your price.";
+    $("go").disabled = !(c && $("ok").checked && d);
+  }
+  $("plans").onclick = function (e) { var p = e.target.closest(".pl"); if (p) { S.plan = p.dataset.p; renderPrice(); } };
+  $("ok").onchange = $("date").onchange = function () { renderPrice(); };
+  (function dates() { var d = new Date("2026-11-26T12:00:00"), o = ""; for (var i = 0; i < 12; i++) { while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); var v = d.toISOString().slice(0, 10); o += '<option value="' + v + '">' + d.toLocaleDateString("en-ZA", { weekday: "long", day: "numeric", month: "long" }) + "</option>"; d.setDate(d.getDate() + 1); } $("date").innerHTML = o; })();
+  $("go").onclick = function () {
+    var d = contact(); if (!d) return; $("go").disabled = true; $("go").textContent = "Please wait…"; $("err").hidden = true;
+    post("summer_start", leadData(d, { lead: S.lead, plan: S.plan, areas: [1, 2, 3].filter(function (z) { return S.zones[z]; }), layout: S.layout, visit_date: $("date").value, accepted_terms: $("ok").checked ? 1 : 0 })).then(function (r) {
+      if (r.ok && r.checkout_url) { show("loading", 100); location.href = r.checkout_url; return; }
+      if (r.ok && r.whatsapp) { location.href = "https://wa.me/" + C.wa + "?text=" + encodeURIComponent(r.whatsapp); return; }
+      $("err").textContent = r.message || "Something went wrong."; $("err").hidden = false; $("go").textContent = "Try Evergro"; renderPrice();
+    });
+  };
+  /* ---------- Load Google Maps ---------- */
+  if (window.SS.maps) { var s = document.createElement("script"); s.src = "https://maps.googleapis.com/maps/api/js?key=" + window.SS.maps + "&libraries=geometry,places&loading=async&callback=initSS"; document.head.appendChild(s); }
+  else { $("map").innerHTML = '<p class="mut center" style="padding:20px">Map unavailable. Add google_maps_api_key to site_config.</p>'; }
+  /* Without maps: plain-text fallback so the page still works */
+  $("find").addEventListener("click", function () { if (geo) return; var q = $("addr").value.trim(); if (q.length < 4) return; S.addr = q; var k = classify(q); if (k === "out") { show("outside"); return; } show("pin", 33); setKind(k); });
+})();

@@ -152,6 +152,9 @@ STUCK_CAPTURE_FILTERS = {
 }
 
 
+PAYMENT_ENTRY_SAVEPOINT = "paystack_payment_entry_from_log"
+
+
 class PaystackPaymentLog(Document):
     def before_insert(self) -> None:
         self.validate_payment()
@@ -395,6 +398,9 @@ def create_payment_entry_from_log(payment_log_name: str) -> None:
     """
     session_user = frappe.session.user
     booked = None
+    # A submit that fails part-way has already written ledger rows; undo them before recording the failure,
+    # or the committed failure keeps a booked Payment Entry the log does not know about.
+    frappe.db.savepoint(PAYMENT_ENTRY_SAVEPOINT)
     try:
         frappe.set_user("Administrator")  # nosemgrep - reading account balances needs a system user
         log = frappe.get_doc("Paystack Payment Log", payment_log_name)
@@ -467,6 +473,7 @@ def create_payment_entry_from_log(payment_log_name: str) -> None:
         log.db_set("payment_entry", pe.name, update_modified=False)
         log.db_set("status", "Completed", update_modified=True)
     except Exception:
+        frappe.db.rollback(save_point=PAYMENT_ENTRY_SAVEPOINT)
         discard_draft_payment_entry(booked)
         frappe.db.set_value(
             "Paystack Payment Log",
