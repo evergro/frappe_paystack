@@ -249,14 +249,16 @@ ERPNext's **Subscription** owns the billing calendar and raises the Sales Invoic
 collects it. Pausing or cancelling the ERPNext Subscription stops the collection.
 
 Tick **Auto Charge Subscription Invoices** and a daily job charges each subscriber's newest
-usable saved card for their outstanding subscription invoices. The default is off, and
+usable saved card for their outstanding subscription invoices on their due date, not before. A
+declined charge is retried every day for 30 days after the due date. An invoice due the day it
+is raised is charged that night. The default is off, and
 invoices are collected by hand with **Charge saved card**.
 
 The job skips:
 
 - an invoice no ERPNext Subscription raised,
 - an invoice that already has a Paystack collection open or settled,
-- an invoice more than 30 days old,
+- an invoice whose due date has not come, or came 30 or more days ago,
 - a customer with no usable card on file.
 
 It attempts at most 50 invoices per company per run. A declined card is recorded against its

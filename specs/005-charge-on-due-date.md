@@ -1,6 +1,6 @@
 # 005 Subscription invoices are charged on their due date
 
-Status: Draft
+Status: Phase 1 done, hand check of a real charge pending
 
 ## Problem
 
@@ -66,3 +66,5 @@ None.
 ## Progress
 
 - 2026-11-30: Spec written, asked for by the owner together with portal spec 016. Must reach production before or with portal spec 016, or customers who choose a billing day are charged on the day the invoice is raised.
+- 2026-11-30: Phase 0 done on `evergro.local`. 4 submitted subscription invoices, 0 with a NULL `due_date`. ERPNext writes the Subscription's `days_until_due` into the invoice's payment schedule (`subscription.py` line 452) and `set_due_date` copies the latest schedule date to `due_date` (`accounts_controller.py` line 3049), so `due_date = posting_date + days_until_due`. The one dev invoice of ACC-SUB-2026-00004 (days_until_due 7) shows `due_date = posting_date` only because it was raised on 17 Nov, before the Subscription was changed on 29 Nov.
+- 2026-11-30: Phase 1 done. `collectable_invoices` filters `due_date` between today minus 29 days and today (the same 30-day window as before, now counted from the due date) and orders by `due_date asc`. Five tests in `TestSubscriptionInvoiceLink` replace the two posting-date tests; with the change reverted, "due tomorrow" and "raised 40 days ago" fail. README and a change log entry (`v15_6_0.md`) updated. Changed from the plan: `tests/factories.py` `create_plan` now sets `custom_visits_per_month` when the Subscription Plan has it, because the portal app's validation rejects a plan without it and made all 27 existing subscription tests error on dev (a baseline failure, now fixed). Hand check with a real charge not done: no saved test card on dev; the selection is covered by the tests.

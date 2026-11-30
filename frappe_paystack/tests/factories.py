@@ -722,6 +722,9 @@ class SubscriptionFactory:
                 "billing_interval_count": 1,
             }
         )
+        # The Evergro portal app makes this custom field required on a plan.
+        if frappe.get_meta("Subscription Plan").has_field("custom_visits_per_month"):
+            plan.custom_visits_per_month = 4
         plan.flags.ignore_permissions = True
         plan.flags.ignore_mandatory = True
         plan.insert()
