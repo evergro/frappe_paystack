@@ -147,6 +147,30 @@ def period_text(plan: str) -> str:
     return _("a {0}").format(unit) if count == 1 else _("every {0} {1}s").format(count, unit)
 
 
+def plan_rate(subscription: Any, row: Any) -> float:
+    """
+    ERPNext's rate for one plan row this period.
+
+    get_plan_rate checks that the session user may read the plan. A customer
+    paying by emailed link is a guest, and holding the link is what lets them
+    see this checkout, so the rate is read as Administrator.
+    """
+    from erpnext.accounts.doctype.subscription_plan.subscription_plan import get_plan_rate
+
+    session_user = frappe.session.user
+    try:
+        frappe.set_user("Administrator")  # nosemgrep - pricing a plan the link holder may not read
+        return get_plan_rate(
+            row.plan,
+            row.qty,
+            subscription.party,
+            subscription.current_invoice_start,
+            subscription.current_invoice_end,
+        )
+    finally:
+        frappe.set_user(session_user)  # nosemgrep - restores the link holder
+
+
 def recurring_amount(subscription: Any) -> float:
     """
     What each later invoice of the subscription comes to.
@@ -154,13 +178,7 @@ def recurring_amount(subscription: Any) -> float:
     Priced the way ERPNext prices the next invoice: each plan's rate for the
     current period times its quantity, less the subscription's own discount.
     """
-    from erpnext.accounts.doctype.subscription_plan.subscription_plan import get_plan_rate
-
-    total = sum(
-        flt(get_plan_rate(row.plan, row.qty, subscription.party, subscription.current_invoice_start, subscription.current_invoice_end))
-        * flt(row.qty)
-        for row in subscription.plans
-    )
+    total = sum(flt(plan_rate(subscription, row)) * flt(row.qty) for row in subscription.plans)
     total -= total * flt(subscription.additional_discount_percentage) / 100
     total -= flt(subscription.additional_discount_amount)
     return max(0.0, flt(total, 2))
