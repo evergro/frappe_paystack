@@ -298,7 +298,11 @@ No email is sent for:
 
 Sending again reuses the open Payment Request, so the customer never gets two links for one invoice.
 
-On install and migrate the app creates the template **Invoice - Pay Online** if it is missing. It never overwrites a template you changed.
+### Sales Order email
+
+When a Sales Order is submitted, the app does the same with the **Sales Order Email Template**: one Paystack Payment Request for the order total less any advance paid, and the order PDF attached. It goes to every customer with an email, including customers with a saved card, because a saved card is charged only for subscription invoices. An order already paid in full gets no email.
+
+On install and migrate the app creates the templates **Invoice - Pay Online** and **Sales Order - Pay Online** if they are missing. It never overwrites a template you changed.
 
 ### Template variables
 
@@ -307,13 +311,14 @@ A template is Jinja. It sees every field of the document at the top level, as in
 | Variable | Email | Value |
 | :--- | :--- | :--- |
 | `name`, `customer_name`, `posting_date`, `due_date`, `grand_total`, `outstanding_amount`, `currency`, ... | Sales Invoice | Any Sales Invoice field, raw (dates as `2026-11-30`, amounts as `1000.0`) |
-| `items` | Sales Invoice | The item rows, each with `item_name`, `qty`, `rate`, `amount`, ... |
+| `name`, `customer_name`, `transaction_date`, `delivery_date`, `grand_total`, `advance_paid`, `currency`, ... | Sales Order | Any Sales Order field, raw |
+| `items` | Sales Invoice, Sales Order | The item rows, each with `item_name`, `qty`, `rate`, `amount`, ... |
 | `doc` | All | The document itself. Use it for formatted values: `{{ doc.get_formatted("due_date") }}`, `{{ doc.get_formatted("grand_total") }}`, and `{% for item in doc.items %}{{ item.get_formatted("amount", doc) }}{% endfor %}` |
-| `payment_url` | Sales Invoice | The Paystack checkout link |
-| `amount` | Sales Invoice | The amount due, formatted with its currency (`R 1,000.00`) |
-| `payment_request` | Sales Invoice | The Payment Request name |
+| `payment_url` | Sales Invoice, Sales Order | The Paystack checkout link |
+| `amount` | Sales Invoice, Sales Order | The amount due, formatted with its currency (`R 1,000.00`) |
+| `payment_request` | Sales Invoice, Sales Order | The Payment Request name |
 
-The subject is a template too: `Your invoice from Evergro Landscapers | {{ name }}`.
+The subject is a template too: `Your invoice from Evergro Landscapers | {{ name }}`, `Your order from Evergro Landscapers | {{ name }}`.
 
 ## After payment
 

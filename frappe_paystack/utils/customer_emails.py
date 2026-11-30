@@ -10,8 +10,9 @@ from typing import Any
 import frappe
 from frappe import _
 from frappe.core.doctype.communication.email import make as make_communication
-from frappe.utils import flt, fmt_money
+from frappe.utils import fmt_money
 
+from frappe_paystack.api import get_payable_amount
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.payment_request import (
     open_payment_request,
@@ -20,9 +21,13 @@ from frappe_paystack.utils.payment_request import (
 
 GATEWAY_DOCTYPE = "Paystack Gateway Setting"
 SALES_INVOICE = "Sales Invoice"
+SALES_ORDER = "Sales Order"
 
 # The Paystack Gateway Setting field naming each document's template.
-TEMPLATE_FIELDS = {SALES_INVOICE: "sales_invoice_email_template"}
+TEMPLATE_FIELDS = {
+    SALES_INVOICE: "sales_invoice_email_template",
+    SALES_ORDER: "sales_order_email_template",
+}
 
 
 def email_template_for(doc: Any) -> str | None:
@@ -44,20 +49,21 @@ def is_collected_by_saved_card(invoice: Any) -> bool:
     )
 
     if (
-        not invoice.get("subscription")
+        invoice.doctype != SALES_INVOICE
+        or not invoice.get("subscription")
         or invoice.company not in auto_charge_companies()
     ):
         return False
     return bool(collectable_card(invoice))
 
 
-def is_payment_request_email_due(invoice: Any) -> bool:
-    """Report whether this submitted invoice should email the customer a Paystack link."""
-    if invoice.get("is_return") or flt(invoice.outstanding_amount) <= 0:
+def is_payment_request_email_due(doc: Any) -> bool:
+    """Report whether this submitted invoice or order should email the customer a Paystack link."""
+    if doc.get("is_return") or get_payable_amount(doc) <= 0:
         return False
-    if not email_template_for(invoice):
+    if not email_template_for(doc):
         return False
-    return not is_collected_by_saved_card(invoice)
+    return not is_collected_by_saved_card(doc)
 
 
 def queue_payment_request_email(doc: Any, method: str | None = None) -> None:
@@ -88,7 +94,7 @@ def send_payment_request_email(doctype: str, name: str) -> None:
             )
             return
 
-        amount = flt(doc.outstanding_amount)
+        amount = get_payable_amount(doc)
         payment_url = payment_request_checkout_url(doc, amount, recipient)
         extras = {
             "payment_url": payment_url,

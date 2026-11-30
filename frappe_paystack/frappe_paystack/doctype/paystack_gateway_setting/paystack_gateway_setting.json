@@ -28,7 +28,8 @@
   "column_break_settlement",
   "auto_charge_subscriptions",
   "section_break_customer_emails",
-  "sales_invoice_email_template"
+  "sales_invoice_email_template",
+  "sales_order_email_template"
  ],
  "fields": [
   {
@@ -174,10 +175,17 @@
    "label": "Sales Invoice Email Template",
    "options": "Email Template",
    "description": "Sent with the invoice PDF and a Paystack link when a Sales Invoice is submitted. Skipped for credit notes, paid invoices and subscription invoices a saved card will be charged for."
+  },
+  {
+   "fieldname": "sales_order_email_template",
+   "fieldtype": "Link",
+   "label": "Sales Order Email Template",
+   "options": "Email Template",
+   "description": "Sent with the order PDF and a Paystack link when a Sales Order is submitted, to every customer with an email. Skipped for orders already paid in full."
   }
  ],
  "links": [],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-11-30 14:00:00.000000",
  "modified_by": "admin@example.com",
  "module": "Frappe Paystack",
  "name": "Paystack Gateway Setting",

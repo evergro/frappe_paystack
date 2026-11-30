@@ -29,6 +29,11 @@ DEFAULT_EMAIL_TEMPLATES = [
         "Your invoice from Evergro Landscapers | {{ name }}",
         "invoice_pay_online.html",
     ),
+    (
+        "Sales Order - Pay Online",
+        "Your order from Evergro Landscapers | {{ name }}",
+        "sales_order_pay_online.html",
+    ),
 ]
 
 # Error Log title prefix the unreviewed-errors card counts by.

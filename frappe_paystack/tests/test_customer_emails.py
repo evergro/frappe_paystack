@@ -11,6 +11,7 @@ from frappe_paystack.tests.factories import (
     CustomerAuthorizationFactory,
     GatewaySettingFactory,
     SalesInvoiceFactory,
+    SalesOrderFactory,
     cleanup_doc,
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
@@ -265,3 +266,99 @@ class TestTemplates(CustomerEmailTestCase):
             frappe.db.get_value("Email Template", "Invoice - Pay Online", "subject"),
             "Edited",
         )
+
+
+class TestSalesOrderEmail(CustomerEmailTestCase):
+    """A Sales Order emails its PDF and a Paystack link through the same code."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.set_order_template(TEMPLATE)
+        self.order = SalesOrderFactory.create(rate=800)
+        self.addCleanup(SalesOrderFactory.cleanup, self.order)
+
+    def set_order_template(self, template) -> None:
+        frappe.db.set_value(
+            "Paystack Gateway Setting",
+            self.gateway,
+            "sales_order_email_template",
+            template,
+        )
+
+    def order_doc(self):
+        return frappe.get_doc("Sales Order", self.order)
+
+    def test_submit_queues_the_email_after_commit(self):
+        calls = [
+            c
+            for c in self.enqueue.call_args_list
+            if c.kwargs.get("doctype") == "Sales Order"
+            and c.kwargs.get("name") == self.order
+        ]
+        self.assertEqual(len(calls), 1)
+        self.assertTrue(calls[0].kwargs["enqueue_after_commit"])
+
+    def test_email_renders_template_with_payment_link(self):
+        send_payment_request_email("Sales Order", self.order)
+
+        [communication] = frappe.get_all(
+            "Communication",
+            filters={"reference_doctype": "Sales Order", "reference_name": self.order},
+            fields=["subject", "content", "recipients"],
+        )
+        self.assertEqual(communication.subject, f"Invoice {self.order}")
+        self.assertIn(CUSTOMER_EMAIL, communication.recipients)
+        self.assertIn("/paystack-checkout/", communication.content)
+        self.assertTrue(
+            frappe.db.exists(
+                "Payment Request",
+                {"reference_doctype": "Sales Order", "reference_name": self.order},
+            )
+        )
+
+    def test_unpaid_order_is_due(self):
+        self.assertTrue(is_payment_request_email_due(self.order_doc()))
+
+    def test_empty_setting_sends_nothing(self):
+        """The order template is its own switch, apart from the invoice one."""
+        self.set_order_template(None)
+        self.assertFalse(is_payment_request_email_due(self.order_doc()))
+        self.assertTrue(is_payment_request_email_due(self.invoice_doc()))
+
+    def test_paid_order_is_skipped(self):
+        doc = self.order_doc()
+        doc.advance_paid = doc.grand_total
+        self.assertFalse(is_payment_request_email_due(doc))
+
+    def test_customer_with_a_saved_card_still_gets_the_email(self):
+        """A saved card is charged only for subscription invoices, never for an order."""
+        card = CustomerAuthorizationFactory.create()
+        self.addCleanup(CustomerAuthorizationFactory.cleanup, card)
+
+        with patch(AUTO_CHARGE_COMPANIES, return_value=[TEST_COMPANY]):
+            self.assertTrue(is_payment_request_email_due(self.order_doc()))
+
+    def test_context_has_order_fields(self):
+        doc = self.order_doc()
+        context = template_context(doc, {"payment_url": "https://pay"})
+
+        self.assertEqual(context["transaction_date"], doc.transaction_date)
+        self.assertEqual(context["delivery_date"], doc.delivery_date)
+        self.assertIs(context["doc"], doc)
+
+    def test_default_template_renders(self):
+        """The shipped Sales Order - Pay Online template renders against a real order."""
+        ensure_email_templates()
+        template = frappe.get_doc("Email Template", "Sales Order - Pay Online")
+
+        email = template.get_formatted_email(
+            template_context(
+                self.order_doc(), {"payment_url": "https://pay", "amount": "R 800.00"}
+            )
+        )
+
+        self.assertIn(self.order, email["subject"])
+        self.assertIn("https://pay", email["message"])
+        self.assertIn("R 800.00", email["message"])
+        self.assertIn("already paid", email["message"])
+        self.assertNotIn("Account Number", email["message"])

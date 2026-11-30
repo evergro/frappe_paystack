@@ -44,6 +44,9 @@ doc_events = {
             "frappe_paystack.utils.customer_emails.queue_payment_request_email",
         ],
     },
+    "Sales Order": {
+        "on_submit": "frappe_paystack.utils.customer_emails.queue_payment_request_email",
+    },
 }
 
 
