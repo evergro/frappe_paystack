@@ -22,6 +22,15 @@ SETTLEMENT = "Paystack Settlement"
 NUMBER_CARD = "Number Card"
 DASHBOARD_CHART = "Dashboard Chart"
 
+# Customer Email Templates created when missing: name, subject, file in templates/emails.
+DEFAULT_EMAIL_TEMPLATES = [
+    (
+        "Invoice - Pay Online",
+        "Your invoice from Evergro Landscapers | {{ name }}",
+        "invoice_pay_online.html",
+    ),
+]
+
 # Error Log title prefix the unreviewed-errors card counts by.
 ERROR_TITLE_PREFIX = "Paystack"
 
@@ -312,6 +321,21 @@ def after_install() -> None:
     create_payment_gateway_record()
     create_payment_gateway_accounts_for_existing_settings()
     create_dashboard_widgets()
+    ensure_email_templates()
+
+
+def ensure_email_templates() -> None:
+    """Create the default customer Email Templates that are missing, keeping any staff edited."""
+    for name, subject, file in DEFAULT_EMAIL_TEMPLATES:
+        if frappe.db.exists("Email Template", name):
+            continue
+        template = frappe.new_doc("Email Template")
+        template.name = name
+        template.subject = subject
+        template.use_html = 1
+        path = frappe.get_app_path("frappe_paystack", "templates", "emails", file)
+        template.response_html = frappe.read_file(path)
+        template.insert(ignore_permissions=True)
 
 
 def create_payment_gateway_record() -> None:

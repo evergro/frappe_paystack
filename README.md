@@ -280,6 +280,41 @@ The same two Jinja helpers are available in your own print formats:
 
 Both return an empty string when there is no open link.
 
+## Customer emails
+
+Customer emails are **Email Templates** that you edit in Desk. Choose them in the **Customer Emails** section of the company's enabled **Paystack Gateway Setting**. An empty template field turns that email off.
+
+### Sales Invoice email
+
+When a Sales Invoice is submitted, the app makes a Paystack Payment Request for the amount outstanding and emails the customer the **Sales Invoice Email Template**. The invoice PDF (the doctype's default print format) is attached. The email is sent in the background after the submit is saved, so a mail or gateway error never stops the invoice from submitting. A failure is written to the Error Log on that invoice.
+
+It goes to the invoice's contact email, else the customer's email. A customer with neither gets a comment on the invoice instead.
+
+No email is sent for:
+
+- a credit note,
+- an invoice with nothing outstanding,
+- a subscription invoice that the daily job will charge to a saved card (the gateway has **Auto Charge Subscription Invoices** ticked and the customer has a usable card).
+
+Sending again reuses the open Payment Request, so the customer never gets two links for one invoice.
+
+On install and migrate the app creates the template **Invoice - Pay Online** if it is missing. It never overwrites a template you changed.
+
+### Template variables
+
+A template is Jinja. It sees every field of the document at the top level, as in the Desk email dialog, plus these extras:
+
+| Variable | Email | Value |
+| :--- | :--- | :--- |
+| `name`, `customer_name`, `posting_date`, `due_date`, `grand_total`, `outstanding_amount`, `currency`, ... | Sales Invoice | Any Sales Invoice field, raw (dates as `2026-11-30`, amounts as `1000.0`) |
+| `items` | Sales Invoice | The item rows, each with `item_name`, `qty`, `rate`, `amount`, ... |
+| `doc` | All | The document itself. Use it for formatted values: `{{ doc.get_formatted("due_date") }}`, `{{ doc.get_formatted("grand_total") }}`, and `{% for item in doc.items %}{{ item.get_formatted("amount", doc) }}{% endfor %}` |
+| `payment_url` | Sales Invoice | The Paystack checkout link |
+| `amount` | Sales Invoice | The amount due, formatted with its currency (`R 1,000.00`) |
+| `payment_request` | Sales Invoice | The Payment Request name |
+
+The subject is a template too: `Your invoice from Evergro Landscapers | {{ name }}`.
+
 ## After payment
 
 ### Webhook handling

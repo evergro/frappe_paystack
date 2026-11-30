@@ -1,6 +1,6 @@
 # 001 Customer emails from Email Templates
 
-Status: Phase 1 in progress
+Status: Phase 1 done, Phase 2 next
 
 ## Problem
 
@@ -91,3 +91,4 @@ Ask first. Update the three production templates (remove bank details, add the "
 ## Progress
 
 - 2026-11-30: Spec written.
+- 2026-11-30: Phase 1 done. `utils/customer_emails.py`, the `sales_invoice_email_template` field, the `Invoice - Pay Online` template (`templates/emails/invoice_pay_online.html`, created by `setup.ensure_email_templates()` on install and by patch `create_email_templates`), README "Customer emails". 14 tests in `test_customer_emails.py` pass, as do `test_events`, `test_payment_gateway` and `test_payment_entry`. Changes from the plan: the template is read straight from the enabled gateway row, because `resolve_paystack_settings()` returns a fixed dict that carries the secret keys; the email goes through `frappe.core.doctype.communication.email.make` so it shows on the invoice timeline like a Desk email; the job runs as the user who submitted (accounts staff, or Administrator for scheduler-made subscription invoices). By hand on `evergro.local`: submitting an invoice made one Payment Request and a Communication with the rendered subject, R 650.00, the Paystack checkout link and the "already paid" line. The send then failed because the dev site has no default outgoing email account, and that failure was logged on the invoice as designed. Known issues on the dev site, which fail the same way on `version-15`: the full suite stops in ERPNext's test records (`Debtors - _TC` is NGN), `test_subscription` needs `custom_visits_per_month` on the test plan, and `test_setup` needs the POS field `request_for_payment`.
