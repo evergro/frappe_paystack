@@ -33,7 +33,7 @@ CLAIMED_LOG_STATUSES = (
     "Refunded",
 )
 
-# Oldest invoice the job collects.
+# Days after its due date an invoice is still retried.
 COLLECTION_LOOKBACK_DAYS = 30
 
 # Invoices one collection run attempts.
@@ -52,7 +52,8 @@ def auto_charge_companies() -> list:
 
 
 def collectable_invoices(company: str) -> list:
-    """Return the subscription invoices a company may still collect."""
+    """Return the subscription invoices a company may charge today."""
+    today = nowdate()
     return frappe.get_all(
         SALES_INVOICE,
         filters={
@@ -61,10 +62,10 @@ def collectable_invoices(company: str) -> list:
             "subscription": ["is", "set"],
             "status": ["in", list(COLLECTABLE_STATUSES)],
             "outstanding_amount": [">", 0],
-            "posting_date": [">", add_days(nowdate(), -COLLECTION_LOOKBACK_DAYS)],
+            "due_date": ["between", [add_days(today, -COLLECTION_LOOKBACK_DAYS + 1), today]],
         },
         pluck="name",
-        order_by="posting_date asc",
+        order_by="due_date asc",
         limit=COLLECTION_LIMIT,
     )
 

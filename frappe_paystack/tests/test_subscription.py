@@ -377,16 +377,45 @@ class TestSubscriptionInvoiceLink(SubscriptionTestCase):
             self.subscription,
         )
 
-    def test_an_invoice_dated_today_is_inside_the_lookback(self) -> None:
-        """An invoice posted today is inside the lookback."""
+    def set_dates(self, invoice: str, posting_days: int, due_days: int) -> None:
+        """Move an invoice's posting and due dates, in days from today."""
+        frappe.db.set_value(
+            SALES_INVOICE,
+            invoice,
+            {"posting_date": add_days(today(), posting_days), "due_date": add_days(today(), due_days)},
+        )
+
+    def test_an_invoice_due_today_is_collectable(self) -> None:
+        """An invoice whose due date is today is charged."""
         invoice = self.subscription_invoice()
-        frappe.db.set_value(SALES_INVOICE, invoice, "posting_date", today())
+        self.set_dates(invoice, 0, 0)
+
+        self.assertIn(invoice, collectable_invoices(TEST_COMPANY))
+
+    def test_an_invoice_due_tomorrow_is_not_collectable(self) -> None:
+        """An invoice raised today and due tomorrow waits for its due date."""
+        invoice = self.subscription_invoice()
+        self.set_dates(invoice, 0, 1)
+
+        self.assertNotIn(invoice, collectable_invoices(TEST_COMPANY))
+
+    def test_a_late_invoice_is_retried_after_its_due_date(self) -> None:
+        """The retry window counts from the due date, not the posting date."""
+        invoice = self.subscription_invoice()
+        self.set_dates(invoice, -40, -5)
 
         self.assertIn(invoice, collectable_invoices(TEST_COMPANY))
 
     def test_an_invoice_on_the_lookback_edge_is_dropped(self) -> None:
-        """An invoice posted 30 days back falls outside the lookback."""
+        """An invoice due 30 days back falls outside the retry window."""
         invoice = self.subscription_invoice()
-        frappe.db.set_value(SALES_INVOICE, invoice, "posting_date", add_days(today(), -30))
+        self.set_dates(invoice, -30, -30)
 
         self.assertNotIn(invoice, collectable_invoices(TEST_COMPANY))
+
+    def test_an_invoice_due_29_days_ago_is_still_retried(self) -> None:
+        """The last day of the retry window still collects."""
+        invoice = self.subscription_invoice()
+        self.set_dates(invoice, -29, -29)
+
+        self.assertIn(invoice, collectable_invoices(TEST_COMPANY))
