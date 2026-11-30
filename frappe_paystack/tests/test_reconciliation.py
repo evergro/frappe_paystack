@@ -10,10 +10,10 @@ from frappe.utils import add_days, today
 from frappe_paystack import hooks
 from frappe_paystack.tests.factories import (
     TEST_COMPANY,
-    cleanup_linked_payment_entries,
     UNPRIVILEGED_ROLE,
     GatewaySettingFactory,
     PaymentLogFactory,
+    cleanup_linked_payment_entries,
     cleanup_user,
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
