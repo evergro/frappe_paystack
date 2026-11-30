@@ -1,6 +1,6 @@
 // The public checkout page: which checkout it opens, and what a closed link says.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	checkout_payload,
 	flush,
@@ -8,6 +8,7 @@ import {
 	load_checkout,
 	make_instance,
 	recorded,
+	rejections,
 	replies,
 } from "./web_stubs.js";
 
@@ -189,5 +190,284 @@ describe("closed checkouts", () => {
 		const app = mount({ is_payable: false });
 
 		expect(app.closedReason).toMatch(/settled/i);
+	});
+});
+
+describe("embedded in a portal", () => {
+	let posted;
+
+	beforeEach(() => {
+		install_web_globals();
+		posted = [];
+		window.location.origin = "http://site.test";
+		Object.defineProperty(window, "parent", {
+			configurable: true,
+			value: { postMessage: (message, origin) => posted.push({ message, origin }) },
+		});
+	});
+
+	afterEach(() => {
+		Object.defineProperty(window, "parent", { configurable: true, value: window });
+	});
+
+	it("tells the portal to fill the screen while the popup is open, and that the payment went through", async () => {
+		const app = mount({ embed: true });
+
+		await app.startPayment();
+		await flush();
+		await recorded.paystack.onSuccess();
+		await flush();
+
+		expect(posted.map(({ message }) => message.type)).toEqual(["overlay", "overlay", "result"]);
+		expect(posted[0].message.open).toBe(true);
+		expect(posted[1].message.open).toBe(false);
+		expect(posted[2].message).toMatchObject({ source: "paystack-checkout", status: "paid", reference: "PSLOG-1" });
+		expect(posted.every(({ origin }) => origin === "http://site.test")).toBe(true);
+	});
+
+	it("closes the overlay when the customer cancels, without a result", async () => {
+		const app = mount({ embed: true });
+
+		await app.startPayment();
+		await flush();
+		recorded.paystack.onCancel();
+
+		expect(posted.map(({ message }) => message.type)).toEqual(["overlay", "overlay"]);
+	});
+
+	it("tells nobody when the page is not embedded", async () => {
+		const app = mount();
+
+		await app.startPayment();
+		await flush();
+		recorded.paystack.onSuccess();
+
+		expect(posted).toEqual([]);
+	});
+
+	it("offers a new card with a note and no card fields", () => {
+		const app = mount({ embed: true });
+
+		expect(app.cardChoice).toBe("new");
+	});
+});
+
+describe("saved card for the logged-in customer", () => {
+	const SAVED = "frappe_paystack.api.pay_with_saved_card";
+	const card = { name: "CARD-1", brand: "Visa", last4: "4242", expiry: "08/30" };
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("picks the saved card first and charges it on the server without a popup", async () => {
+		const app = mount({ saved_cards: [card], owner_email: "owner@example.com", email: "" });
+		replies[SAVED] = "PSLOG-1";
+
+		expect(app.cardChoice).toBe("CARD-1");
+		expect(app.email).toBe("owner@example.com");
+		await app.startPayment();
+		await flush();
+
+		const requests = globalThis.frappe.call.mock.calls.map(([request]) => request);
+		expect(requests).toContainEqual({ method: SAVED, args: { reference: "PSLOG-1", authorization: "CARD-1" } });
+		expect(recorded.paystack).toBeNull();
+		expect(app.doc.status).toBe("Processed");
+		expect(app.feedback.tone).toBe("success");
+	});
+
+	it("opens the popup when the customer picks a new card instead", async () => {
+		const app = mount({ saved_cards: [card] });
+		app.cardChoice = "new";
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack.reference).toBe("PSLOG-1");
+	});
+
+	it("shows why a saved card charge failed and lets the customer try again", async () => {
+		const app = mount({ saved_cards: [card] });
+		rejections[SAVED] = new Error("The saved card was declined: Insufficient funds");
+
+		await app.startPayment();
+		await flush();
+
+		expect(app.feedback).toEqual({ message: "The saved card was declined: Insufficient funds", tone: "danger" });
+		expect(app.busy).toBe(false);
+		expect(app.doc.status).toBe("Pending");
+	});
+
+	it("a guest has no saved card and pays with a new card", () => {
+		const app = mount();
+
+		expect(app.cardChoice).toBe("new");
+		expect(app.usesSavedCard).toBe(false);
+	});
+});
+
+describe("a declined saved card from the server", () => {
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("shows the message Frappe sent with the failed call", async () => {
+		const app = mount({ saved_cards: [{ name: "CARD-1", brand: "Visa", last4: "4242", expiry: "" }] });
+		rejections["frappe_paystack.api.pay_with_saved_card"] = {
+			responseJSON: { _server_messages: JSON.stringify([JSON.stringify({ message: "Declined: Do not honour" })]) },
+		};
+
+		await app.startPayment();
+		await flush();
+
+		expect(app.feedback.message).toBe("Declined: Do not honour");
+	});
+});
+
+describe("editing details", () => {
+	const DETAILS = "frappe_paystack.api.update_payer_details";
+	const owner = {
+		is_owner: 1,
+		email: "old@example.com",
+		mobile: "0820000000",
+		billing_address: "1 Old Road, Pretoria, 0001",
+		billing_address_parts: { address_line1: "1 Old Road", city: "Pretoria", pincode: "0001" },
+	};
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("lets the logged-in customer change email, mobile and billing address, and shows what was saved", async () => {
+		const app = mount(owner);
+		replies[DETAILS] = {
+			email: "new@example.com",
+			mobile: "0831111111",
+			billing_address: "2 New Street, Johannesburg, 2193",
+			billing_address_parts: { address_line1: "2 New Street", city: "Johannesburg", pincode: "2193" },
+		};
+
+		expect(app.canEdit).toBe(true);
+		app.startEditing();
+		expect(app.details).toEqual({ mobile: "0820000000", address_line1: "1 Old Road", city: "Pretoria", pincode: "0001" });
+		app.email = "new@example.com";
+		app.details = { mobile: "0831111111", address_line1: "2 New Street", city: "Johannesburg", pincode: "2193" };
+		await app.saveDetails();
+
+		const [request] = globalThis.frappe.call.mock.calls.at(-1);
+		expect(request).toEqual({
+			method: DETAILS,
+			args: { reference: "PSLOG-1", email: "new@example.com", mobile: "0831111111", address_line1: "2 New Street", city: "Johannesburg", pincode: "2193" },
+		});
+		expect(app.editing).toBe(false);
+		expect(app.doc.billing_address).toBe("2 New Street, Johannesburg, 2193");
+		expect(app.email).toBe("new@example.com");
+	});
+
+	it("keeps the form open with the reason when saving fails", async () => {
+		const app = mount(owner);
+		rejections[DETAILS] = new Error("Enter your street address and city.");
+
+		app.startEditing();
+		await app.saveDetails();
+
+		expect(app.editing).toBe(true);
+		expect(app.detailsError).toBe("Enter your street address and city.");
+		expect(app.savingDetails).toBe(false);
+	});
+
+	it("a guest with an email on file cannot edit, and one without only types an email", async () => {
+		expect(mount().canEdit).toBe(false);
+
+		const app = mount({ email: "" });
+		expect(app.canEdit).toBe(true);
+		app.startEditing();
+		await app.saveDetails();
+		expect(globalThis.frappe.call).not.toHaveBeenCalledWith(expect.objectContaining({ method: DETAILS }));
+		expect(app.editing).toBe(false);
+	});
+});
+
+describe("one Paystack reference per attempt", () => {
+	const ATTEMPT = "frappe_paystack.api.start_payment_attempt";
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("opens the popup with the attempt's reference and keeps the log in the metadata", async () => {
+		const app = mount();
+		replies[ATTEMPT] = { reference: "PSLOG-1-2" };
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack.reference).toBe("PSLOG-1-2");
+		expect(recorded.paystack.metadata.reference).toBe("PSLOG-1");
+	});
+
+	it("shows the payment as received, with no popup, when Paystack already took this link", async () => {
+		const app = mount();
+		replies[ATTEMPT] = { paid: 1 };
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack).toBeNull();
+		expect(app.doc.status).toBe("Processed");
+	});
+
+	it("says why when a payment is still being processed", async () => {
+		const app = mount();
+		rejections[ATTEMPT] = new Error("A payment for this is still being processed. Try again in a few minutes.");
+
+		await app.startPayment();
+		await flush();
+
+		expect(recorded.paystack).toBeNull();
+		expect(app.feedback.message).toMatch(/still being processed/);
+		expect(app.busy).toBe(false);
+	});
+});
+
+describe("a card check and booking at once", () => {
+	const CONFIRM = "frappe_paystack.api.confirm_payment_attempt";
+
+	beforeEach(() => {
+		install_web_globals();
+	});
+
+	it("saves the card, offers no saved card, and says it is a card check", () => {
+		const app = mount({ card_check: 1, saved_cards: [] });
+
+		expect(app.saveCard).toBe(true);
+		expect(app.cardChoice).toBe("new");
+		expect(app.heading).toBe("Check your new card");
+	});
+
+	it("asks the server to book the payment when Paystack reports success, then shows it paid", async () => {
+		const app = mount();
+		replies[CONFIRM] = { paid: 1 };
+
+		await app.startPayment();
+		await flush();
+		await recorded.paystack.onSuccess();
+		await flush();
+
+		const confirms = globalThis.frappe.call.mock.calls.filter(([request]) => request && request.method === CONFIRM);
+		expect(confirms).toHaveLength(1);
+		expect(app.doc.status).toBe("Processed");
+	});
+
+	it("still shows it paid when booking at once fails, because the webhook books it later", async () => {
+		const app = mount();
+		rejections[CONFIRM] = new Error("offline");
+
+		await app.startPayment();
+		await flush();
+		await recorded.paystack.onSuccess();
+		await flush();
+
+		expect(app.doc.status).toBe("Processed");
 	});
 });

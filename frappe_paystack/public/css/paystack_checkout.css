@@ -138,3 +138,80 @@
     font-weight: 700;
     white-space: nowrap;
 }
+
+.ev-banner{background:linear-gradient(135deg,var(--ev-green) 0%,#0b3a24 100%);color:#fff;border-radius:20px;padding:18px 22px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.ev-banner small{flex-basis:100%;font-size:10px;letter-spacing:.1em;color:#b9cdbd}.ev-banner strong{font-size:34px}.ev-banner em{font-style:normal;color:#E5D403;font-weight:700}
+.ev-bullets{margin:4px 0 0;padding-left:16px;font-size:11px;color:var(--ev-muted)}
+.ev-pay-row{display:flex;justify-content:space-between;padding:10px 14px;border-radius:12px;margin-top:8px;font-size:14px}.ev-pay-row--today{background:var(--ev-mint)}.ev-pay-row--later{background:#fffbd6}
+.ev-pay-split small{display:block;margin-top:8px;color:var(--ev-muted)}
+.ss-link{background:none;border:0;color:var(--ev-green);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
+
+/* --- MVP portal payment look, merged in: softer cards, bigger type, badges --- */
+.ev-card{border-radius:24px;border:1px solid var(--ev-line);box-shadow:0 12px 35px rgba(6,57,31,.08);padding:24px}
+.ev-title{font-size:18px}
+.ev-sub{font-size:13px}
+.ev-heading{font-size:30px;font-weight:800;letter-spacing:-.01em}
+.ev-pill{background:var(--ev-mint);color:#1d7a45;font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;white-space:nowrap}
+.ev-pill--campaign{background:#fffbd6;color:#8a6d1d;border:1px solid #efe9a6}
+.ev-lines li{padding:16px 0}
+.ev-lines li:first-child{border-top:0}
+.ev-qty{width:32px;height:32px;font-size:13px}
+.ev-line-text{font-size:15px}
+.ev-line-text small{font-size:12px}
+.ev-line-amount{font-size:15px}
+.ev-sums div{padding:6px 0;font-size:13px}
+.ev-total{margin-top:16px;padding-top:18px}
+.ev-total strong{font-size:15px}
+.ev-total-amount{font-size:28px}
+.ev-note{border-radius:16px;padding:16px 18px;font-size:14px}
+.ev-note strong{font-size:14px}
+.ev-details dt{font-size:11px}
+.ev-details dd{font-size:15px}
+.ev-field{margin-top:18px}
+.ev-label{font-size:13px}
+.ev-input{padding:13px 15px;border-radius:14px;font-size:15px}
+.ev-input:focus{outline:2px solid var(--ev-green-2);border-color:var(--ev-green-2)}
+.ev-check{font-size:13px;margin:16px 0}
+.ev-check input[type="checkbox"]{width:18px;height:18px}
+.ev-check--box{border-radius:16px;padding:14px 16px}
+.ev-alert{border-radius:14px;padding:13px 15px;font-size:13px}
+.ev-button{min-height:52px;border-radius:14px;font-size:15px;font-weight:800}
+.ev-button:hover:not(:disabled){background:var(--ev-green-2)}
+.ev-button:active:not(:disabled){transform:scale(.99)}
+.ev-button .ev-spinner{margin-right:8px}
+.ev-secure{font-size:11px;margin-top:12px}
+.ev-authorization{border-radius:16px;padding:15px 17px;font-size:13px}
+.ev-authorization-icon{width:32px;height:32px}
+.ev-authorization-amount{white-space:nowrap}
+@media (max-width:820px){
+	.ev-heading{font-size:26px}
+	.ev-banner strong{font-size:28px}
+	.ev-total-amount{font-size:24px}
+	.ev-card{padding:18px}
+	.ev-grid{gap:14px}
+}
+/* In a portal frame: the portal draws the page background and header. */
+.ev-page--embed { padding: 8px 4px 24px; min-height: 0; background: transparent; }
+html:has(.ev-page--embed), html:has(.ev-page--embed) body { background: transparent; }
+
+/* Payment method choices */
+.ev-options { display: grid; gap: 10px; margin-top: 16px; }
+.ev-option { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 12px 14px; border: 1px solid var(--ev-line); border-radius: 16px; background: #fff; cursor: pointer; }
+.ev-option--on { border-color: var(--ev-green); background: var(--ev-mint); box-shadow: 0 0 0 1px var(--ev-green); }
+.ev-option input { accent-color: var(--ev-green); width: 16px; height: 16px; margin: 0; }
+.ev-option-mark { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--ev-green); color: #fff; font-size: 11px; font-weight: 800; }
+.ev-option-mark--new { background: #fff; color: var(--ev-green); border: 1px solid var(--ev-line); font-size: 20px; font-weight: 400; }
+.ev-option-text { flex: 1; display: grid; gap: 2px; font-size: 14px; }
+.ev-option-text small { color: var(--ev-muted); font-size: 12px; }
+.ev-option-tag { font-size: 11px; font-weight: 700; color: var(--ev-muted); white-space: nowrap; }
+.ev-option-note { display: flex; gap: 8px; align-items: center; margin: 12px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--ev-bg); color: var(--ev-muted); font-size: 12px; }
+
+/* Editing details */
+.ev-button--ghost { background: #fff; color: var(--ev-green); border: 1px solid var(--ev-line); }
+.ev-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ev-edit-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.ev-edit-actions .ev-button { margin-top: 0; }
+
+/* A subscription's first invoice: which lines come back every month */
+.ev-line-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--ev-mint); color: #1d7a45; font-size: 10px; font-weight: 700; vertical-align: middle; }
+.ev-total small .ev-monthly { display: inline; font-size: inherit; color: var(--ev-green); }

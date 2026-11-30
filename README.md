@@ -130,6 +130,59 @@ Mode**:
 The link is re-read server side before charging. An expired link, a settled document or a
 cancelled one is refused.
 
+**Payment method** lists **Add a new card**, which shows a note instead of card fields: the card
+is entered in Paystack's window.
+
+#### For the logged-in customer
+
+When the logged-in user is a contact of the document's customer (ERPNext's
+`get_parents_for_user`), the page also:
+
+- lists their usable saved cards first, with the first one selected. **Pay** with a saved card
+  calls `pay_with_saved_card`, which charges it on the server with no popup. A guest with the
+  link never sees or charges a saved card.
+- fills the receipt email with their login email when the customer has none.
+- lets them **Edit** email, mobile and billing address. `update_payer_details` saves them to
+  the customer's primary Contact and billing Address. A guest can only type a receipt email
+  when none is known.
+
+#### A subscription's first invoice
+
+An invoice a Subscription raised may also carry once-off items. The page shows the invoice as
+due today, then the monthly amount from the Subscription itself (each plan's rate for the period
+times its quantity, less the Subscription's discount), tags lines **Monthly** or **Once-off**, and
+the stored consent names both amounts.
+
+#### Payment attempts
+
+Paystack refuses a reference it has seen, so each attempt on a link gets its own:
+`start_payment_attempt` checks the last one with Paystack first. Paid is booked as the webhook
+would (no second charge), failed or abandoned moves to `<log>-2`, `<log>-3`, and one still
+processing is refused. The log name stays in `metadata.reference`. When Paystack reports success
+the page calls `confirm_payment_attempt`, which books the payment at once instead of waiting for
+the webhook.
+
+#### Card check
+
+`make_card_check_link(customer, company, amount)` opens a checkout that charges a small amount to
+prove a new card and always saves it. Its Payment Log is linked to the Customer, the page shows
+one **Card check** line, and the payment is booked as an unallocated advance Payment Entry to the
+Payment Gateway Account's account (else the Suspense Account). That account must be a ledger,
+not a group.
+
+#### Embedded in a portal
+
+`/paystack-checkout/<log-name>?embed=1` drops the website navbar and footer, so a portal can
+show the page in a same-origin iframe. The page posts `{source: "paystack-checkout", type}`
+messages to its parent: `height` when its height changes, `overlay` (`open: true` or `false`)
+around the Paystack popup so the parent can make the frame fill the screen, and `result`
+(`status: "paid"`) after a payment. Use Inline mode: a Hosted redirect inside the frame is not
+supported.
+
+A portal that has checked the customer owns a document gets its link with
+`make_payment_link_for_owner(doc)`, which runs `make_payment_link` as Administrator because
+ERPNext only lets staff create a Payment Request.
+
 ### Desk buttons
 
 Submitted Sales Invoices, Sales Orders and Dunnings that still owe money get a **Paystack**

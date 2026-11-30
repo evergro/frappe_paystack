@@ -193,12 +193,13 @@ class ReconciliationEngine:
         """
         Return the Paystack transaction behind a payment log, or None.
 
-        A log carrying no transaction_id is resolved through verify on its name.
+        A log carrying no transaction_id is resolved through verify on its last
+        attempt's reference (see utils/attempts.py), else its name.
         """
         if log.transaction_id:
             return self.fetch_transaction(log.transaction_id, log.name)
 
-        return self.verify_reference(log.name)
+        return self.verify_reference(log.payment_reference or log.name)
 
     def fetch_transaction(self, transaction_id: str, payment_log: Optional[str] = None) -> Optional[dict]:
         """Fetch a transaction from the Paystack API by its Paystack id."""

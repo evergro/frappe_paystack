@@ -142,7 +142,11 @@ def capture_authorization(log: Any, tx: dict) -> Optional[str]:
     if not isinstance(authorization, dict):
         return None
 
-    customer = frappe.db.get_value(log.linked_doctype, log.linked_docname, "customer")
+    # A card check is linked to the customer itself.
+    if log.linked_doctype == "Customer":
+        customer = log.linked_docname
+    else:
+        customer = frappe.db.get_value(log.linked_doctype, log.linked_docname, "customer")
     paystack_customer = tx.get("customer") or {}
 
     return store_authorization(

@@ -63,20 +63,61 @@
 		return;
 	}
 
-	Vue.createApp({
+	// A portal that shows this page in a frame listens for these. Same origin only.
+	function tellParent(message) {
+		if (!payload.embed || window.parent === window) {
+			return;
+		}
+		window.parent.postMessage(
+			Object.assign({ source: "paystack-checkout" }, message),
+			window.location.origin
+		);
+	}
+
+	// The reason Frappe sent with a failed call, e.g. why a card was declined.
+	function errorMessage(error, fallback) {
+		try {
+			const messages = JSON.parse(error.responseJSON._server_messages);
+			return JSON.parse(messages[0]).message || fallback;
+		} catch (parseError) {
+			return (error && error.message) || fallback;
+		}
+	}
+
+	function reportHeight() {
+		tellParent({ type: "height", height: document.documentElement.scrollHeight });
+	}
+
+	const app = Vue.createApp({
 		delimiters: ["[%", "%]"],
 
 		data() {
 			return {
 				doc: payload,
-				email: payload.email || "",
+				// A logged-in customer pays as themselves, so their login email is the receipt address.
+				email: payload.email || payload.owner_email || "",
 				emailTouched: false,
 				busy: false,
 				feedback: { message: "", tone: "info" },
+				editing: false,
+				details: { mobile: "", address_line1: "", city: "", pincode: "" },
+				savingDetails: false,
+				detailsError: "",
 				// A subscription must keep the card for next month's charge.
-				saveCard: payload.variant === "subscription",
+				// A card check exists to save the card.
+				saveCard: payload.variant === "subscription" || Boolean(payload.card_check),
+				// The saved card first, when the logged-in customer has one; else a new card in Paystack's window.
+				cardChoice: (payload.saved_cards || []).length ? payload.saved_cards[0].name : "new",
 				consent: payload.variant !== "subscription",
 			};
+		},
+
+		mounted() {
+			if (!payload.embed || typeof ResizeObserver === "undefined") {
+				return;
+			}
+			new ResizeObserver(reportHeight).observe(document.documentElement);
+			reportHeight();
 		},
 
 		computed: {
@@ -84,12 +125,19 @@
 				return this.doc.variant === "subscription";
 			},
 
-			payLabel() {
-				return this.isSubscription
-					? __("Subscribe")
-					: __("Pay {0}", [formatMoney(this.doc.payment_amount, this.doc.currency)]);
+			// The logged-in customer may fix their details; a guest only types a receipt email when none is known.
+			canEdit() {
+				return this.canPay && (Boolean(this.doc.is_owner) || this.needsEmail);
 			},
+
+			usesSavedCard() {
+				return this.cardChoice !== "new";
+			},
+
+			payLabel() { if (this.doc.authorise) { return __("Pay {0} today", [this.doc.today_text]); } return this.isSubscription ? __("Subscribe") : __("Pay {0}", [formatMoney(this.doc.payment_amount, this.doc.currency)]); },
 			heading() {
+				if (this.doc.authorise) return __("Secure your Summer Special");
+				if (this.doc.card_check) return __("Check your new card");
 				return this.isSubscription
 					? __("Complete your subscription")
 					: __("Complete your payment");
@@ -133,7 +181,7 @@
 			},
 
 			needsEmail() {
-				return !payload.email;
+				return !payload.email && !payload.owner_email;
 			},
 
 			isEmailValid() {
@@ -207,12 +255,122 @@
 					return;
 				}
 
+				if (this.usesSavedCard) {
+					this.chargeSavedCard();
+					return;
+				}
+
 				if (this.doc.checkout_mode === HOSTED_MODE) {
 					this.openHostedCheckout();
 					return;
 				}
 
-				this.openPaystack();
+				const attempt = await this.startAttempt();
+				if (!attempt) {
+					return;
+				}
+				if (attempt.paid) {
+					this.markPaid();
+					return;
+				}
+				this.openPaystack(attempt.reference);
+			},
+
+			// Paystack refuses a reference it has seen, so every popup gets its own. A link Paystack already
+			// took is settled by the server instead, and paid.
+			startAttempt() {
+				return Promise.resolve(
+					frappe.call({
+						method: "frappe_paystack.api.start_payment_attempt",
+						args: { reference: this.doc.reference },
+					})
+				)
+					.then((response) => (response && response.message) || { reference: this.doc.reference })
+					.catch((error) => {
+						this.busy = false;
+						this.setFeedback(
+							errorMessage(error, __("We could not start the payment. Please try again.")),
+							"danger"
+						);
+						return null;
+					});
+			},
+
+			startEditing() {
+				const parts = this.doc.billing_address_parts || {};
+				this.details = {
+					mobile: this.doc.mobile || "",
+					address_line1: parts.address_line1 || "",
+					city: parts.city || "",
+					pincode: parts.pincode || "",
+				};
+				this.detailsError = "";
+				this.editing = true;
+			},
+
+			saveDetails() {
+				if (!this.doc.is_owner) {
+					this.editing = false;
+					return;
+				}
+				this.savingDetails = true;
+				this.detailsError = "";
+				// A native promise: the website's frappe.call returns a jQuery one, which has no finally().
+				return Promise.resolve(
+					frappe.call({
+						method: "frappe_paystack.api.update_payer_details",
+						args: Object.assign({ reference: this.doc.reference, email: this.email }, this.details),
+					})
+				)
+					.then((response) => {
+						const saved = (response && response.message) || {};
+						this.doc = Object.assign({}, this.doc, saved);
+						this.email = saved.email || this.email;
+						this.editing = false;
+					})
+					.catch((error) => {
+						this.detailsError = errorMessage(error, __("We could not save your details. Please try again."));
+					})
+					.finally(() => {
+						this.savingDetails = false;
+					});
+			},
+
+			// The server charges the saved card. No Paystack window opens.
+			chargeSavedCard() {
+				return Promise.resolve(
+					frappe.call({
+						method: "frappe_paystack.api.pay_with_saved_card",
+						args: { reference: this.doc.reference, authorization: this.cardChoice },
+					})
+				)
+					.then(() => this.confirmThenMarkPaid())
+					.catch((error) => {
+						this.busy = false;
+						this.setFeedback(
+							errorMessage(error, __("The payment could not be completed. Please try again.")),
+							"danger"
+						);
+					});
+			},
+
+			// Book the payment now instead of waiting for the webhook, then show it paid either way.
+			confirmThenMarkPaid() {
+				return Promise.resolve(
+					frappe.call({
+						method: "frappe_paystack.api.confirm_payment_attempt",
+						args: { reference: this.doc.reference },
+					})
+				)
+					.catch(() => null)
+					.then(() => this.markPaid());
+			},
+
+			markPaid() {
+				this.busy = false;
+				this.doc = Object.assign({}, this.doc, { status: "Processed", is_payable: false });
+				this.setFeedback(__("Payment received. Your receipt will arrive by email shortly."), "success");
+				tellParent({ type: "result", status: "paid", reference: this.doc.reference });
 			},
 
 			fetchStatus() {
@@ -258,48 +416,47 @@
 					});
 			},
 
-			openPaystack() {
+			openPaystack(attemptReference) {
 				const self = this;
 				const popup = new PaystackPop();
 
+				// The popup fills the frame, so the portal makes the frame fill the screen while it is open.
+				tellParent({ type: "overlay", open: true });
 				popup.newTransaction({
 					key: this.doc.public_key,
 					email: this.email,
 					// Paystack expects the amount in minor units.
 					amount: Math.round(Number(this.doc.payment_amount) * 100),
 					currency: this.doc.currency,
-					reference: this.doc.reference,
+					reference: attemptReference || this.doc.reference,
 					// The webhook finds the Payment Log through metadata.reference.
 					metadata: {
 						reference: this.doc.reference,
 						email: this.email,
 					},
 					onSuccess() {
-						self.busy = false;
-						self.doc = Object.assign({}, self.doc, {
-							status: "Processed",
-							is_payable: false,
-						});
-						self.setFeedback(
-							__("Payment received. Your receipt will arrive by email shortly."),
-							"success"
-						);
+						tellParent({ type: "overlay", open: false });
+						self.confirmThenMarkPaid();
 					},
 					onCancel() {
+						tellParent({ type: "overlay", open: false });
 						self.busy = false;
 						self.setFeedback(__("Payment cancelled. You can try again."), "warning");
 					},
 					onError(error) {
+						tellParent({ type: "overlay", open: false });
 						self.busy = false;
 						self.setFeedback(
 							(error && error.message) ||
-								__("The payment could not be completed. Please try again."),
+							__("The payment could not be completed. Please try again."),
 							"danger"
 						);
 					},
 				});
-        
+
 			},
 		},
-	}).mount("#paystack-checkout");
+	});
+
+	app.mount("#paystack-checkout");
 })();

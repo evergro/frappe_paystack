@@ -3,11 +3,15 @@
 {% block title %}{{ _("Complete Payment") }}{% endblock %}
 
 {% block head_include %}
-<link rel="stylesheet" href="/assets/frappe_paystack/css/paystack_checkout.css?v=5">
+<link rel="stylesheet" href="/assets/frappe_paystack/css/paystack_checkout.css?v={{ style_version }}">
 {% endblock %}
 
+{%- block navbar -%}{%- if not embed -%}{{ super() }}{%- endif -%}{%- endblock -%}
+{%- block footer -%}{%- if not embed -%}{{ super() }}{%- endif -%}{%- endblock -%}
+{% block content %}{% if embed %}{{ self.page_content() }}{% else %}{{ super() }}{% endif %}{% endblock %}
+
 {% block page_content %}
-<div id="paystack-checkout" class="ev-page">
+<div id="paystack-checkout" class="ev-page{% if embed %} ev-page--embed{% endif %}">
 
 	{%- if not reference or not doc -%}
 	<section class="ev-card ev-card--message">
@@ -27,8 +31,10 @@
 	<article class="ev-wrap" v-cloak>
 		<p class="ev-kicker">{{ _("SECURE CHECKOUT") }}</p>
 		<h1 class="ev-heading">[% heading %]</h1>
-		<p class="ev-intro">{{ _("Review your garden service and choose how you'd like to pay.") }}</p>
-
+		<p class="ev-intro" v-if="doc.card_check">{{ _("We charge a small amount to prove your new card, then keep it for your invoices.") }}</p>
+		<p class="ev-intro" v-else>{{ _("Review your garden service and choose how you'd like to pay.") }}</p>
+		<section class="ev-banner" v-if="doc.authorise"><small>{{ _("CHARGED TODAY, THEN ON SERVICE DAY") }}</small>
+     	<strong>[% doc.today_text %]</strong><em>+ [% doc.later_text %] {{ _("on") }} [% doc.later_date_text %]</em></section>
 		<div class="ev-grid">
 
 			<!-- Left: what is being paid for -->
@@ -36,18 +42,19 @@
 				<section class="ev-card">
 					<div class="ev-card-head">
 						<div>
-							<h2 class="ev-title">{{ _("Your service") }}</h2>
+							<h2 class="ev-title">[% doc.card_check ? '{{ _("Your card check") }}' : '{{ _("Your service") }}' %]</h2>
 							<p class="ev-sub">[% doc.document_label %]</p>
 						</div>
-						<span class="ev-pill">[% planBadge %]</span>
+						<span class="ev-pill" :class="{ 'ev-pill--campaign': doc.authorise }">[% doc.badge || planBadge %]</span>
 					</div>
 
 					<ul class="ev-lines" v-if="doc.lines && doc.lines.length">
 						<li v-for="(line, i) in doc.lines" :key="i">
 							<span class="ev-qty">[% line.qty %]</span>
 							<span class="ev-line-text">
-								<strong>[% line.name %]</strong>
+								<strong>[% line.name %] <span class="ev-line-tag" v-if="isSubscription && !doc.authorise">[% line.recurring ? '{{ _("Monthly") }}' : '{{ _("Once-off") }}' %]</span></strong>
 								<small v-if="line.description">[% line.description %]</small>
+								<small v-if="line.bullets && line.bullets.length"><ul class="ev-bullets"><li v-for="b in line.bullets" :key="b">[% b %]</li></ul></small>
 							</span>
 							<span class="ev-line-amount">[% line.amount_text %]</span>
 						</li>
@@ -59,14 +66,19 @@
 						<div v-if="doc.taxes"><dt>{{ _("Tax") }}</dt><dd>[% doc.taxes_text %]</dd></div>
 					</dl>
 
-					<div class="ev-total">
+					<div class="ev-total"  v-if="!doc.authorise">
 						<div>
 							<strong>{{ _("Total due today") }}</strong>
-							<small v-if="isSubscription">{{ _("Then charged monthly until you cancel") }}</small>
+							<small v-if="isSubscription && doc.monthly_text">{{ _("Then") }} <strong class="ev-monthly">[% doc.monthly_text %]</strong> [% doc.period_text %] {{ _("until you cancel") }}</small>
+							<small v-else-if="isSubscription">{{ _("Then charged monthly until you cancel") }}</small>
 							<small v-else>{{ _("No recurring or annual charge") }}</small>
 						</div>
 						<span class="ev-total-amount">[% formattedChargeAmount %]</span>
 					</div>
+					<div class="ev-pay-split" v-if="doc.authorise">
+	     <div class="ev-pay-row ev-pay-row--today"><span>{{ _("Pay today") }}</span><strong>[% doc.today_text %]</strong></div>
+	     <div class="ev-pay-row ev-pay-row--later"><span>{{ _("On") }} [% doc.later_date_text %]</span><strong>[% doc.later_text %]</strong></div>
+	     <small>{{ _("Then") }} [% doc.monthly_text %] {{ _("a month on the 25th until you cancel") }}</small></div>
 				</section>
 
 				<section class="ev-note" v-if="doc.service_address">
@@ -78,29 +90,83 @@
 			<!-- Right: who is paying, and how -->
 			<div class="ev-col">
 				<section class="ev-card">
-					<h2 class="ev-title">{{ _("Your details") }}</h2>
-					<p class="ev-sub">{{ _("For your receipt and service updates") }}</p>
+					<div class="ev-card-head">
+						<div>
+							<h2 class="ev-title">{{ _("Your details") }}</h2>
+							<p class="ev-sub">{{ _("For your receipt and service updates") }}</p>
+						</div>
+						<button type="button" class="ss-link" v-if="canEdit && !editing" @click="startEditing">{{ _("Edit") }}</button>
+					</div>
 
-					<dl class="ev-details">
+					<dl class="ev-details" v-if="!editing">
 						<div v-if="doc.customer_name"><dt>{{ _("Name") }}</dt><dd>[% doc.customer_name %]</dd></div>
-						<div v-if="doc.email"><dt>{{ _("Email") }}</dt><dd>[% doc.email %]</dd></div>
+						<div v-if="email"><dt>{{ _("Email") }}</dt><dd>[% email %]</dd></div>
 						<div v-if="doc.mobile"><dt>{{ _("Mobile") }}</dt><dd>[% doc.mobile %]</dd></div>
 						<div v-if="doc.billing_address"><dt>{{ _("Billing address") }}</dt><dd>[% doc.billing_address %]</dd></div>
 					</dl>
 
-					<label class="ev-field" v-if="canPay && needsEmail">
-						<span class="ev-label">{{ _("Email for your receipt") }}</span>
-						<input type="email" class="ev-input" :class="{ 'ev-input--bad': emailTouched && !isEmailValid }"
-							v-model.trim="email" placeholder="you@example.com" autocomplete="email" @blur="emailTouched = true">
-						<span class="ev-hint" v-if="emailTouched && !isEmailValid">{{ _("Enter a valid email address.") }}</span>
-					</label>
+					<form class="ev-edit-fields" v-if="editing" @submit.prevent="saveDetails">
+						<label class="ev-field">
+							<span class="ev-label">[% doc.is_owner ? '{{ _("Email") }}' : '{{ _("Email for your receipt") }}' %]</span>
+							<input type="email" class="ev-input" :class="{ 'ev-input--bad': emailTouched && !isEmailValid }"
+								v-model.trim="email" placeholder="you@example.com" autocomplete="email" @blur="emailTouched = true">
+							<span class="ev-hint" v-if="emailTouched && !isEmailValid">{{ _("Enter a valid email address.") }}</span>
+						</label>
+						<template v-if="doc.is_owner">
+							<label class="ev-field">
+								<span class="ev-label">{{ _("Mobile number") }}</span>
+								<input type="tel" class="ev-input" v-model.trim="details.mobile" autocomplete="tel">
+							</label>
+							<label class="ev-field">
+								<span class="ev-label">{{ _("Billing address") }}</span>
+								<input class="ev-input" v-model.trim="details.address_line1" autocomplete="address-line1" required>
+							</label>
+							<div class="ev-field-row">
+								<label class="ev-field">
+									<span class="ev-label">{{ _("City") }}</span>
+									<input class="ev-input" v-model.trim="details.city" autocomplete="address-level2" required>
+								</label>
+								<label class="ev-field">
+									<span class="ev-label">{{ _("Postal code") }}</span>
+									<input class="ev-input" v-model.trim="details.pincode" inputmode="numeric" autocomplete="postal-code">
+								</label>
+							</div>
+						</template>
+						<div class="ev-alert ev-alert--danger" v-if="detailsError" role="alert">[% detailsError %]</div>
+						<div class="ev-edit-actions" v-if="doc.is_owner">
+							<button type="button" class="ev-button ev-button--ghost" @click="editing = false">{{ _("Cancel") }}</button>
+							<button type="submit" class="ev-button" :disabled="savingDetails || !isEmailValid">[% savingDetails ? '{{ _("Saving...") }}' : '{{ _("Save details") }}' %]</button>
+						</div>
+						<button type="button" class="ev-button ev-button--ghost" style="margin-top: 16px;" v-else @click="editing = false">{{ _("Done") }}</button>
+					</form>
 				</section>
 
 				<section class="ev-card" v-if="canPay">
 					<h2 class="ev-title">{{ _("Payment method") }}</h2>
-					<p class="ev-sub">{{ _("Pay by card. You'll enter your card details securely on the next step.") }}</p>
+					<p class="ev-sub">[% doc.saved_cards && doc.saved_cards.length ? '{{ _("Choose a saved card or use a new one") }}' : '{{ _("Pay with your card") }}' %]</p>
 
-					<label class="ev-check ev-check--box">
+					<div class="ev-options" role="radiogroup" aria-label="{{ _('Payment method') }}">
+						<label class="ev-option" v-for="card in doc.saved_cards" :key="card.name" :class="{ 'ev-option--on': cardChoice === card.name }">
+							<input type="radio" :value="card.name" v-model="cardChoice">
+							<span class="ev-option-mark" aria-hidden="true">[% card.brand === 'Visa' ? 'VISA' : card.brand === 'Mastercard' ? 'MC' : card.brand %]</span>
+							<span class="ev-option-text">
+								<strong>&bull;&bull;&bull;&bull; [% card.last4 %]</strong>
+								<small v-if="card.expiry">{{ _("Expires") }} [% card.expiry %]</small>
+							</span>
+							<span class="ev-option-tag">{{ _("Saved card") }}</span>
+						</label>
+						<label class="ev-option" :class="{ 'ev-option--on': cardChoice === 'new' }">
+							<input type="radio" value="new" v-model="cardChoice">
+							<span class="ev-option-mark ev-option-mark--new" aria-hidden="true">+</span>
+							<span class="ev-option-text"><strong>{{ _("Add a new card") }}</strong></span>
+						</label>
+					</div>
+					<p class="ev-option-note" v-if="cardChoice === 'new'">
+						<i class="fa fa-lock" aria-hidden="true"></i>
+						{{ _("You'll enter your card in Paystack's secure window.") }}
+					</p>
+
+					<label class="ev-check ev-check--box" v-if="!usesSavedCard && !doc.card_check">
               <input type="checkbox" v-model="saveCard" :disabled="isSubscription">
               <span>
                   {{ _("Save my card details for future payments") }}
@@ -114,8 +180,7 @@
           <label class="ev-check" v-if="isSubscription">
               <input type="checkbox" v-model="consent">
               <span>
-                  {{ _("You agree that") }} [% doc.company_name %]
-                  {{ _("will charge your card the amount above now and on a recurring monthly basis until you cancel. You can cancel at any time via WhatsApp, email or call.") }}
+                  [% doc.consent_text || '{{ _("You agree that") }} ' + doc.company_name + ' {{ _("will charge your card the amount above now and on a recurring monthly basis until you cancel. You can cancel at any time via WhatsApp, email or call.") }}' %]
               </span>
           </label>
 
@@ -129,7 +194,7 @@
 					<strong>[% doc.company_name %]</strong>
 					{{ _("to charge") }}
 					<strong class="ev-authorization-amount">[% formattedChargeAmount %]</strong>
-					{{ _("for this invoice.") }}
+					[% doc.card_check ? '{{ _("to check your card. It comes off your next invoice.") }}' : '{{ _("for this invoice.") }}' %]
 				</span>
 			</p>
 
@@ -145,9 +210,12 @@
 				</section>
 
 				<section class="ev-card" v-else>
-					<h2 class="ev-title">[% statusLabel %]</h2>
-					<p class="ev-muted">[% closedReason %]</p>
-					<div class="ev-alert" :class="'ev-alert--' + feedback.tone" v-if="feedback.message">[% feedback.message %]</div>
+					<div class="ev-card--message" style="margin: 0 auto;">
+						<span class="ev-icon" aria-hidden="true" style="background: var(--ev-mint); color: var(--ev-green);">✓</span>
+						<h2 class="ev-title">[% statusLabel %]</h2>
+						<p class="ev-muted">[% closedReason %]</p>
+						<div class="ev-alert" :class="'ev-alert--' + feedback.tone" v-if="feedback.message">[% feedback.message %]</div>
+					</div>
 				</section>
 			</div>
 		</div>
@@ -162,6 +230,6 @@
 <script type="application/json" id="paystack-checkout-data">{{ payload }}</script>
 <script src="/assets/frappe_paystack/js/vue.global.js"></script>
 <script src="https://js.paystack.co/v2/inline.js"></script>
-<script src="/assets/frappe_paystack/js/paystack_checkout.js"></script>
+<script src="/assets/frappe_paystack/js/paystack_checkout.js?v={{ script_version }}"></script>
 {%- endif -%}
 {% endblock %}

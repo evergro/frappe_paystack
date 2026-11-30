@@ -1,4 +1,5 @@
 import json
+import os
 
 import frappe
 from frappe import _
@@ -21,6 +22,16 @@ def script_payload(data: dict) -> str:
     return payload
 
 
+def asset_version(path: str) -> str:
+    """
+    Return when a public file last changed, for its URL.
+
+    Assets are cached for hours, so a changed script needs a new URL or browsers
+    keep running the old one against the new page.
+    """
+    return str(int(os.path.getmtime(frappe.get_app_path("frappe_paystack", "public", path))))
+
+
 def get_context(context: dict) -> dict:
     """
     Build the checkout page context for a payment log reference.
@@ -28,9 +39,13 @@ def get_context(context: dict) -> dict:
     An unknown reference yields a context with no doc and a null payload.
     """
     context.no_cache = 1
+    context.script_version = asset_version("js/paystack_checkout.js")
+    context.style_version = asset_version("css/paystack_checkout.css")
     context.title = _("Complete Payment")
     context.reference = None
     context.doc = None
+    # A portal shows the page in a frame: no website navbar or footer, and it reports its height.
+    context.embed = bool(frappe.form_dict.embed)
     # Serialised separately so the template's <script> block embeds JSON.
     context.payload = "null"
 
@@ -39,7 +54,8 @@ def get_context(context: dict) -> dict:
         return context
 
     doc = frappe.get_doc(PAYMENT_LOG, reference)
-    data = doc.get_public_data()   # was doc.get_data()
+    data = doc.get_public_data()
+    data["embed"] = context.embed
 
     context.reference = reference
     context.doc = data

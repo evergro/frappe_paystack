@@ -1,0 +1,146 @@
+{% extends "templates/web.html" %}
+
+{% block title %}{{ _("Summer Special - First Cut Free") }}{% endblock %}
+
+{% block head_include %}
+<link rel="stylesheet" href="/assets/frappe_paystack/css/paystack_checkout.css?v=5">
+<link rel="stylesheet" href="/assets/frappe_paystack/css/summer_special.css?v=1">
+{% endblock %}
+
+{% block page_content %}
+<div id="summer" class="ev-page ss">
+<div class="ss-prog" id="prog" hidden><span></span></div>
+<div class="ev-wrap">
+
+<!-- LANDING (poster style) -->
+<section id="landing" class="on">
+	<div class="ss-hero">
+		<div class="ss-hero-txt">
+			<img class="ss-logo" src="https://landscapers.evergro.co.za/wp-content/uploads/2025/08/Logo-Landscape-White.svg" alt="Evergro Landscapers">
+			<p class="ss-spring">{{ _("SUMMER SPECIAL") }}</p>
+			<h1 class="ss-big"><span>{{ _("FIRST CUT") }}</span><em>{{ _("FREE") }}</em></h1>
+			<p class="ss-fine">{{ _("Valid for the first 100 new customers") }} · <a href="/terms">{{ _("T&Cs apply") }}</a></p>
+			<p class="ss-lead">{{ _("Have your lawn looking its best!") }}<b>{{ _("With your friendly neighbourhood landscaper") }}</b></p>
+			<p class="ss-pills"><span>{{ _("Professional") }}</span><span>{{ _("Fully Insured") }}</span></p>
+		</div>
+		<img class="ss-photo" src="/assets/frappe_paystack/images/summer-hero.jpg" alt="{{ _('Evergro landscaper mowing a lawn') }}">
+	</div>
+
+	<div class="ev-grid ss-landing-grid">
+		<div class="ev-col">
+			<section class="ev-card">
+				<h2 class="ev-title">{{ _("Claim your free first cut") }}</h2>
+				<p class="ev-sub">{{ _("Weekly lawn care for Sky City, Milano and Leopards Rest. Also serving Nigel, Heidelberg and Alberton.") }}</p>
+				<label class="ev-field"><span class="ev-label">{{ _("Your address") }}</span>
+					<div id="ac"></div>
+					<input id="addr" class="ev-input" placeholder="{{ _('Street and number, suburb') }}" autocomplete="street-address">
+				</label>
+				<button type="button" class="ev-button" id="find">{{ _("See my price") }}</button>
+				<p class="ev-secure">{{ _("Takes about 30 seconds. Pay only R1 today.") }}</p>
+			</section>
+			<section class="ev-card">
+				<h2 class="ev-title">{{ _("How it works") }}</h2>
+				<ul class="ev-lines">
+					<li><span class="ev-qty">1</span><span class="ev-line-text"><strong>{{ _("Confirm your address") }}</strong><small>{{ _("Check the pin on your house") }}</small></span></li>
+					<li><span class="ev-qty">2</span><span class="ev-line-text"><strong>{{ _("Pick your yard and package") }}</strong><small>{{ _("See your price instantly") }}</small></span></li>
+					<li><span class="ev-qty">3</span><span class="ev-line-text"><strong>{{ _("Pay R1 today") }}</strong><small>{{ _("The rest on the day of your first cut") }}</small></span></li>
+				</ul>
+			</section>
+		</div>
+		<div class="ev-col">
+			<section class="ev-card faq">
+				<h2 class="ev-title">{{ _("Questions you may have") }}</h2>
+				<details><summary>{{ _("Why weekly and not every two weeks or once a month?") }}</summary><p>{{ _("In summer grass grows fast. Light weekly cuts keep it thick and even, avoid heaps of clippings and stop weeds seeding. Cutting less often takes off too much at once, which stresses the lawn and leaves it untidy between visits.") }}</p></details>
+				<details><summary>{{ _("How does the free first cut work?") }}</summary><p>{{ _("Your first month is discounted by one weekly visit when you sign up through this page.") }}</p></details>
+				<details><summary>{{ _("What is the R1 today?") }}</summary><p>{{ _("It verifies your card and saves it for your plan. The R1 is credited to your first invoice and the rest of your first month is charged on the morning of your first cut.") }}</p></details>
+				<details><summary>{{ _("Do I need to be home?") }}</summary><p>{{ _("No, as long as we can reach the grass areas.") }}</p></details>
+				<details><summary>{{ _("What if it rains or I have dogs?") }}</summary><p>{{ _("We reschedule rain days and tell you. Please keep dogs away from the work area or tell us in your access notes.") }}</p></details>
+				<details><summary>{{ _("Can I skip, reschedule or cancel?") }}</summary><p>{{ _("Skipping a visit needs no notice but is still charged. Rescheduling needs 1 week's notice and depends on availability. Cancelling needs 1 month's notice.") }}</p></details>
+				<details><summary>{{ _("My yard is overgrown. Is the first cut still free?") }}</summary><p>{{ _("Very overgrown yards may need a once-off clean-up first. We will tell you before we start.") }}</p></details>
+				<details><summary>{{ _("What is in each package?") }}</summary><p>{{ _("Basic: weekly mowing, edging, trimming and tidy-up. Standard: Basic plus pavement weed control. Complete: Standard plus garden bed turning and shrub trimming.") }}</p></details>
+			</section>
+			<section class="ev-note"><span class="ev-note-label">{{ _("TALK TO US") }}</span>
+				<strong>WhatsApp 082 925 4447</strong><strong>010 502 5336</strong><strong>hello@landscapers.evergro.co.za</strong></section>
+		</div>
+	</div>
+</section>
+
+<!-- PIN + DETAILS -->
+<section id="pin">
+	<p class="ev-kicker">{{ _("STEP 1 OF 3") }}</p>
+	<h1 class="ev-heading" id="pinH">{{ _("Confirm your address") }}</h1>
+	<p class="ev-intro">{{ _("Drag the pin onto your house if it is off, then tell us who you are.") }}</p>
+	<div class="ev-grid">
+		<div class="ev-col"><section class="ev-card">
+			<div id="banner" class="ev-alert"></div>
+			<div id="map" class="ss-map"></div>
+			<div id="stdOpts" hidden>
+				<div class="ss-row"><button type="button" class="ev-button ev-button--ghost" id="trace">{{ _("Trace my yard (more accurate)") }}</button></div>
+				<div id="tools" hidden class="ss-row"><button type="button" class="ev-button ev-button--ghost" id="undo">{{ _("Undo") }}</button><button type="button" class="ev-button ev-button--ghost" id="clear">{{ _("Clear") }}</button><span id="areaOut" class="ev-muted"></span></div>
+				<p class="ev-sub">{{ _("Tracing your stand helps make your quote more accurate. Prefer not to? Just continue and we will calculate automatically.") }}</p>
+			</div>
+		</section></div>
+		<div class="ev-col"><section class="ev-card">
+			<h2 class="ev-title">{{ _("Your details") }}</h2>
+			<p class="ev-sub">{{ _("For your quote, receipt and service updates") }}</p>
+			<label class="ev-field"><span class="ev-label">{{ _("Name") }}</span><input class="ev-input" id="name" autocomplete="name"></label>
+			<label class="ev-field"><span class="ev-label">{{ _("Cell number") }}</span><input class="ev-input" id="phone" autocomplete="tel"></label>
+			<label class="ev-field"><span class="ev-label">{{ _("Email") }}</span><input class="ev-input" id="email" type="email" autocomplete="email"></label>
+			<input class="ss-hp" id="website" tabindex="-1" autocomplete="off">
+			<button type="button" class="ev-button" id="goPin">{{ _("Calculate automatically") }}</button>
+			<button type="button" class="ss-link" id="editAddr">{{ _("Edit address") }}</button>
+		</section></div>
+	</div>
+</section>
+
+<section id="loading"><div class="ev-card ev-card--message"><div class="ss-spin"></div><h1 class="ev-title">{{ _("Assessing your yard...") }}</h1><p class="ev-muted">{{ _("Calculating your price") }}</p></div></section>
+
+<section id="custom"><div class="ev-card ev-card--message"><h1 class="ev-title">{{ _("Your yard needs a custom price") }}</h1><p class="ev-muted">{{ _("We service your area. Your price will be sent to your WhatsApp within 2 hours on a working day.") }}</p><a class="ev-button ss-a" id="waCustom" target="_blank" rel="noopener">{{ _("Chat on WhatsApp") }}</a></div></section>
+
+<section id="outside"><div class="ev-card ev-card--message"><div class="ev-icon" aria-hidden="true">!</div><h1 class="ev-title">{{ _("We are not in your area yet") }}</h1><p class="ev-muted">{{ _("We currently do not service this address. Leave your details and we will tell you when we do.") }}</p><div id="outMsg"></div><button type="button" class="ev-button" id="joinWait">{{ _("Join the waiting list") }}</button><button type="button" class="ss-link" id="editAddr2">{{ _("Edit address") }}</button></div></section>
+
+<!-- LAYOUT -->
+<section id="layout">
+	<p class="ev-kicker">{{ _("STEP 2 OF 3") }}</p>
+	<h1 class="ev-heading">{{ _("Which yard looks most like yours?") }}</h1>
+	<p class="ev-intro">{{ _("Pick the closest match. You will choose your grass areas next.") }}</p>
+	<div class="ss-lay" id="layGrid"></div>
+</section>
+
+<!-- PRICE + PAY (mirrors the checkout page) -->
+<section id="price">
+	<p class="ev-kicker">{{ _("STEP 3 OF 3") }}</p>
+	<h1 class="ev-heading">{{ _("Choose your package") }}</h1>
+	<p class="ev-intro">{{ _("Tap each part of your yard that has grass, then choose a package.") }}</p>
+	<div class="ev-grid">
+		<div class="ev-col"><section class="ev-card">
+			<div class="ev-card-head"><div><h2 class="ev-title">{{ _("Your yard") }}</h2><p class="ev-sub" id="zSum"></p></div><button type="button" class="ss-link" id="changeLay">{{ _("Change layout") }}</button></div>
+			<div id="yardBox" class="ss-yard"></div>
+			<div id="plans" class="ss-plans"></div>
+		</section></div>
+		<div class="ev-col">
+			<section class="ev-card">
+				<h2 class="ev-title">{{ _("Your first cut") }}</h2>
+				<p class="ev-sub">{{ _("This is a preference. We will confirm your date.") }}</p>
+				<label class="ev-field"><span class="ev-label">{{ _("Preferred date") }}</span><select id="date" class="ev-input"></select></label>
+			</section>
+			<section class="ev-card">
+				<h2 class="ev-title">{{ _("Payment") }}</h2>
+				<p class="ev-authorization" id="authWrap"><span class="ev-authorization-icon"><i class="fa fa-shield-check"></i></span><span class="ev-authorization-text" id="auth"></span></p>
+				<label class="ev-check ev-check--box"><input type="checkbox" id="ok"><span>{{ _("I accept the") }} <a href="/terms" target="_blank" rel="noopener">{{ _("Terms and Conditions") }}</a> {{ _("and authorise Evergro Landscapers to charge my card as shown above.") }}</span></label>
+				<div class="ev-alert ev-alert--danger" id="err" hidden></div>
+				<button type="button" class="ev-button" id="go" disabled>{{ _("Try Evergro") }}</button>
+				<p class="ev-secure">{{ _("Encrypted and processed securely by Paystack") }}</p>
+			</section>
+		</div>
+	</div>
+</section>
+
+</div>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>window.SS = {maps: "{{ maps_key }}", csrf: "{{ csrf_token }}", src: "{{ src }}"};</script>
+<script src="/assets/frappe_paystack/js/summer_special.js?v=2"></script>
+{% endblock %}
