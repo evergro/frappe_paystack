@@ -29,6 +29,8 @@ PAYMENT_REQUEST_MESSAGE_FILE = "payment_request_message.html"
 # The receipt Notification; created switched off so a site starts sending only when staff enable it.
 RECEIPT_NOTIFICATION = "Payment Received - Thank You"
 RECEIPT_MODES = ("EFT", "Bank Transfer", "Paystack")
+# Set on the Payment Entry by utils.notification_settings when the customer turned invoice emails off.
+RECEIPT_OPT_OUT_CLAUSE = " and not doc.flags.is_receipt_opted_out"
 
 # Error Log title prefix the unreviewed-errors card counts by.
 ERROR_TITLE_PREFIX = "Paystack"
@@ -373,6 +375,22 @@ def ensure_message_is_code_editor() -> None:
     frappe.clear_cache(doctype="Payment Gateway Account")
 
 
+def ensure_receipt_obeys_notification_settings() -> None:
+    """Add the opt-out clause to the receipt condition, unless staff already changed it."""
+    if not frappe.db.exists("Notification", RECEIPT_NOTIFICATION):
+        return
+
+    condition = frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition") or ""
+    shipped = (
+        'doc.payment_type == "Receive" and doc.party_type == "Customer" '
+        f"and doc.mode_of_payment in {RECEIPT_MODES!r}"
+    )
+    if condition.strip() == shipped:
+        frappe.db.set_value(
+            "Notification", RECEIPT_NOTIFICATION, "condition", shipped + RECEIPT_OPT_OUT_CLAUSE
+        )
+
+
 def ensure_receipt_notification() -> None:
     """Create the payment receipt Notification when missing, never changing one staff edited."""
     if frappe.db.exists("Notification", RECEIPT_NOTIFICATION):
@@ -392,7 +410,7 @@ def ensure_receipt_notification() -> None:
             "message": frappe.read_file(path),
             "condition": (
                 'doc.payment_type == "Receive" and doc.party_type == "Customer" '
-                f"and doc.mode_of_payment in {RECEIPT_MODES!r}"
+                f"and doc.mode_of_payment in {RECEIPT_MODES!r}{RECEIPT_OPT_OUT_CLAUSE}"
             ),
             "recipients": [{"receiver_by_document_field": "contact_email"}],
         }

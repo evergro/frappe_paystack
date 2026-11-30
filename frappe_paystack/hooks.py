@@ -54,6 +54,7 @@ doc_events = {
         "on_cancel": "frappe_paystack.utils.stale_links.on_document_cancel",
     },
     "Payment Entry": {
+        "before_submit": "frappe_paystack.utils.notification_settings.flag_receipt_opt_out",
         "on_submit": [
             "frappe_paystack.utils.stale_links.on_payment_entry_submit",
             "frappe_paystack.utils.subscription_status.on_payment_entry_change",

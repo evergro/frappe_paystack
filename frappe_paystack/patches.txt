@@ -18,3 +18,4 @@ frappe_paystack.patches.v15_0.set_payment_request_message
 frappe_paystack.patches.v15_0.create_receipt_notification
 frappe_paystack.patches.v15_0.backfill_authorization_consent
 frappe_paystack.patches.v15_0.show_payment_message_in_code_editor
+frappe_paystack.patches.v15_0.receipt_obeys_notification_settings

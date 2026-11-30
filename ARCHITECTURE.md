@@ -184,6 +184,7 @@ frappe_paystack/
 │   │   │   ├── drop_payment_log_raw_response.py
 │   │   │   ├── drop_refund_log_submittable.py
 │   │   │   ├── drop_weekly_reconciliation_report.py
+│   │   │   ├── receipt_obeys_notification_settings.py
 │   │   │   ├── rename_manual_override.py
 │   │   │   ├── rename_patch_log.py
 │   │   │   ├── rename_scheduled_jobs.py
@@ -274,6 +275,7 @@ frappe_paystack/
 │   │   ├── customer_emails.py
 │   │   ├── customer_kind.py
 │   │   ├── invoice_emails.py
+│   │   ├── notification_settings.py
 │   │   ├── payer_details.py
 │   │   ├── payment_request.py
 │   │   ├── portal.py

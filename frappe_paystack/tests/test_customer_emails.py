@@ -13,6 +13,7 @@ from frappe_paystack.setup import (
     ensure_message_is_code_editor,
     ensure_payment_request_message,
     ensure_receipt_notification,
+    ensure_receipt_obeys_notification_settings,
 )
 from frappe_paystack.tests.factories import (
     TEST_COMPANY,
@@ -460,6 +461,31 @@ class TestPaymentReceipt(PaystackTestCase):
                 "communication_type": "Automated Message",
             },
             fields=["subject", "content", "recipients"],
+        )
+
+    def test_a_customer_who_turned_invoice_emails_off_gets_no_receipt(self):
+        from portal.services.notifications import save_settings
+
+        ensure_receipt_obeys_notification_settings()
+        frappe.cache.hdel("notifications", "Payment Entry")
+        save_settings(TEST_CUSTOMER, "email", {"invoices": False})
+        self.addCleanup(frappe.db.delete, "Customer Notification Setting", {"customer": TEST_CUSTOMER})
+
+        self.assertEqual(self.receipts_for(self.deposit("EFT")), [])
+
+        save_settings(TEST_CUSTOMER, "email", {"invoices": True})
+        self.invoice = SalesInvoiceFactory.create(rate=1500)
+        self.addCleanup(SalesInvoiceFactory.cleanup, self.invoice)
+        self.assertEqual(len(self.receipts_for(self.deposit("EFT"))), 1)
+
+    def test_setup_adds_the_clause_only_to_the_shipped_condition(self):
+        ensure_receipt_obeys_notification_settings()
+        self.assertIn("is_receipt_opted_out", frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition"))
+
+        frappe.db.set_value("Notification", RECEIPT_NOTIFICATION, "condition", "doc.mode_of_payment == 'EFT'")
+        ensure_receipt_obeys_notification_settings()
+        self.assertEqual(
+            frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition"), "doc.mode_of_payment == 'EFT'"
         )
 
     def test_bank_deposits_and_paystack_get_a_receipt(self):

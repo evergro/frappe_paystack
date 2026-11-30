@@ -319,6 +319,10 @@ On a dev site, set `mute_emails` in the site config and add a default outgoing E
 
 On the invoice or order, click **Create → Payment Request** and submit it. The customer gets the same email (ERPNext's subject, `Payment Request for <name>`, which you can change before submitting).
 
+### Customers who turned emails off
+
+With the Evergro portal installed, a customer can switch off **Invoices and payments** under Account > Notifications. Then the system sends them no payment link, no plain invoice and no receipt (staff can still send one by hand). The card notice, which says their card will be charged, is always sent. Without the portal every email is sent. The receipt Notification's condition ends with `and not doc.flags.is_receipt_opted_out`; a patch adds that on migrate unless staff changed the condition.
+
 ### Changing the email
 
 The email is one template for invoices and orders: **Payment Gateway Account → Paystack → Default Payment Request Message**. On the company's enabled **Paystack Gateway Setting**, the **Edit payment email** button opens that account, and the message is an HTML code editor with highlighting (a display change on the standard field; saving keeps the Jinja exactly as written). ERPNext copies it into each new request's **Message**, so a change applies to requests made after it. On install and migrate the app puts its default there (`frappe_paystack/templates/emails/payment_request_message.html`) only when the field is empty or still holds ERPNext's "Please click on the link below to make your payment". It never overwrites a message you wrote.
