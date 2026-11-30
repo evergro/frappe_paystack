@@ -1,6 +1,6 @@
 # 003 Subscription status follows its invoices the moment they are paid
 
-Status: Built, hand check and production run pending
+Status: Built and checked by hand on `evergro.local` (2026-11-30), merged into `version-15` (`bd00b92`). Production check after the deploy.
 
 ## Problem
 

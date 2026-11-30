@@ -1,6 +1,6 @@
 # 001 Customer emails
 
-Status: Phases 1 and 2 merged into `version-15`. Phase 3 (production) waits for the push and the deploy approval; Phase 4 built last
+Status: Phases 1 and 2 merged into `version-15` and pushed (2026-11-30). Phase 3 (production) runs with the 2026-11-30 deploy. Phase 4 is built last.
 
 ## Problem
 

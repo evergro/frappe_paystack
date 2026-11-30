@@ -1,6 +1,6 @@
 # 004 The nightly reconciliation books a payment whose webhook was lost
 
-Status: Built and merged into version-15 (Phases 0 to 4). Phases 5 and 6 are production, waiting for the deploy
+Status: Phases 0 to 4 merged into `version-15` (`eb96396`). Phase 5 (read the first nightly run) and Phase 6 (compose change) run with the 2026-11-30 deploy.
 
 ## Problem
 
@@ -112,4 +112,4 @@ Answered 2026-11-30: `a7rl1c0vrj` (31 Oct, R25) was a test payment (owner; the p
 - 2026-11-30 (lane A, third agent): Phase 3 done: `validate_payment_link(docname=None)` returns `{}` without a name; `fetchStatus` shows "This payment link is not valid." when the server answers nothing. Vitest case added. Two stale Vitest cases fixed (webhook metadata no longer carries `reference_docname`; a non-payable document says "no longer active"). Phase 4 rest done: `paystack_webhook` files an unverified event with `data.domain == "test"` as a `Cancelled` Integration Request ("Test-mode event, not booked", still answers 403, not counted); live stays `Failed` and counts. Tests in `test_webhook_rate_limit.py`.
 - Hand checks on `evergro.local`: a bogus-signature `domain: test` payload gave 403 and a `Cancelled` request; `/paystack-checkout/` with no name answers 200 and `validate_payment_link` returns `{}`. Reconciliation hand check: `run_daily_reconciliation` on dev only produced `404 Not Found` lookups for numeric transaction ids copied from production's live logs (dev has test keys), so dev cannot show Phases 1 and 2 end to end; the 72 unit tests cover them. Not done: a paid test link (needs the Paystack popup).
 - Open for production (Phase 5/6): 404 from `GET /transaction/<numeric id>` is still an Error Log row; watch the first nightly run and decide whether a 404 is also "unknown".
-
+- 2026-11-30: Owner decision (Phase 5): the four earlier Payment Entries with an empty mode of payment (PAY261003, PAY261004, PAY261113, PAY261171) stay as they are. Only new payments get `Paystack`.

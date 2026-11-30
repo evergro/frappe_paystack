@@ -1,6 +1,6 @@
 # 005 Subscription invoices are charged on their due date
 
-Status: Done on local version-15 (6fff3e2), real-charge hand check pending
+Status: Done, merged into `version-15` (`6fff3e2`). The real-charge hand check is pending (dev has no saved test card).
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # 002 Remove the payment link when a document is paid another way
 
-Status: Built, hand checks and production run pending
+Status: Built and checked by hand on `evergro.local` (2026-11-30), merged into `version-15` (`6cc3577`). Production: list what the first nightly run removes (Phase 3).
 
 ## Problem
 
