@@ -75,6 +75,11 @@ scheduler_events = {
             "frappe_paystack.frappe_paystack.doctype.paystack_payment_log"
             ".paystack_payment_log.retry_stuck_settlements",
         ],
+        # ERPNext's Subscription raises the day's invoices a few minutes after midnight; this
+        # collects them at noon site time. Keep the hour equal to COLLECTION_HOUR in utils/subscription.py.
+        "0 12 * * *": [
+            "frappe_paystack.utils.subscription.collect_subscription_payments",
+        ],
     },
     # Hourly re-drive of payouts whose gross is still in suspense.
     "hourly_long": [
@@ -83,8 +88,6 @@ scheduler_events = {
     # Reconciliation makes one synchronous Paystack call per payment.
     "daily_long": [
         "frappe_paystack.utils.scheduled_jobs.run_daily_reconciliation",
-        # ERPNext's Subscription raises the invoice; this collects it.
-        "frappe_paystack.utils.subscription.collect_subscription_payments",
         "frappe_paystack.utils.stale_links.remove_all_unpaid_links",
     ],
 }

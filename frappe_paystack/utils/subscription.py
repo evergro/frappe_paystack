@@ -36,6 +36,9 @@ CLAIMED_LOG_STATUSES = (
 # Days after its due date an invoice is still retried.
 COLLECTION_LOOKBACK_DAYS = 30
 
+# The hour of the day, site time, the collection runs. hooks.py schedules it and the card notice names it.
+COLLECTION_HOUR = 12
+
 # Invoices one collection run attempts.
 COLLECTION_LIMIT = 50
 

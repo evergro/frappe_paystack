@@ -18,7 +18,9 @@ from frappe_paystack.tests.factories import (
     cleanup_user,
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
+from frappe_paystack import hooks
 from frappe_paystack.utils.subscription import (
+    COLLECTION_HOUR,
     auto_charge_companies,
     collect_invoice,
     collect_subscription_payments,
@@ -434,3 +436,20 @@ class TestSubscriptionInvoiceLink(SubscriptionTestCase):
         self.set_dates(invoice, -29, -29)
 
         self.assertIn(invoice, collectable_invoices(TEST_COMPANY))
+
+
+class TestCollectionSchedule(PaystackTestCase):
+    """ERPNext raises the day's invoices just after midnight; collection runs at noon."""
+
+    JOB = "frappe_paystack.utils.subscription.collect_subscription_payments"
+
+    def test_the_job_runs_once_a_day_at_the_collection_hour(self) -> None:
+        entries = [expression for expression, jobs in hooks.scheduler_events["cron"].items() if self.JOB in jobs]
+
+        self.assertEqual(entries, [f"0 {COLLECTION_HOUR} * * *"])
+
+    def test_the_collection_hour_is_noon(self) -> None:
+        self.assertEqual(COLLECTION_HOUR, 12)
+
+    def test_the_job_is_no_longer_in_the_midnight_batch(self) -> None:
+        self.assertNotIn(self.JOB, hooks.scheduler_events["daily_long"])
