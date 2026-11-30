@@ -1,7 +1,7 @@
 <table border="0" width="100%" cellspacing="0" cellpadding="0" style="font-family: Verdana, Geneva, sans-serif; background-color: #f4f7f3;">
   <tbody>
     <tr>
-      <td align="center" style="padding-top: 30px;">
+      <td align="center" style="padding: 30px 0;">
         <table border="0" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff;">
           <tbody>
             <tr>
@@ -26,9 +26,9 @@
             </tr>
             <tr>
               <td style="padding: 35px 40px 20px; text-align: left;">
-                <h1 style="color: #073b24; margin: 0 0 25px; font-size: 26px; font-weight: bold;">Invoice {{ name }}</h1>
+                <h1 style="color: #073b24; margin: 0 0 25px; font-size: 26px; font-weight: bold;">Invoice 📄</h1>
                 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">Dear {{ customer_name }},</p>
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">Thank you for choosing Evergro Landscapers. Your invoice is attached to this email as a PDF.</p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px;">Thank you for choosing Evergro Landscapers for your landscaping needs. Please find your invoice below.</p>
               </td>
             </tr>
             <tr>
@@ -47,11 +47,11 @@
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ name }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Invoice Date:</strong></td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 50%;"><strong>Invoice Date:</strong></td>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ doc.get_formatted("posting_date") }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Due Date:</strong></td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 50%;"><strong>Due Date:</strong></td>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ doc.get_formatted("due_date") }}</td>
                             </tr>
                             <tr>
@@ -69,15 +69,23 @@
             {% if items %}
             <tr>
               <td style="padding: 0 40px 25px; text-align: left;">
-                <h2 style="color: #073b24; margin: 0 0 15px; font-size: 18px; font-weight: bold;">Services</h2>
+                <h2 style="color: #073b24; margin: 0 0 15px; font-size: 18px; font-weight: bold;">Services Rendered</h2>
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
+                    <tr style="background-color: #f9f9f9; border-bottom: 2px solid #073b24;">
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Item</td>
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; text-align: right;">Amount</td>
+                    </tr>
                     {% for item in doc.items %}
-                    <tr>
-                      <td style="padding: 10px 0; color: #333333; font-size: 14px; border-bottom: 1px solid #dddddd;">{{ item.item_name }}</td>
-                      <td style="padding: 10px 0; color: #333333; font-size: 14px; border-bottom: 1px solid #dddddd; text-align: right;">{{ item.get_formatted("amount", doc) }}</td>
+                    <tr style="border-bottom: 1px solid #dddddd;">
+                      <td style="padding: 12px 15px; color: #333333; font-size: 14px;">{{ item.item_name }}</td>
+                      <td style="padding: 12px 15px; color: #333333; font-size: 14px; text-align: right;">{{ item.get_formatted("amount", doc) }}</td>
                     </tr>
                     {% endfor %}
+                    <tr style="background-color: #f0f7ee;">
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 14px; font-weight: bold;">TOTAL AMOUNT DUE</td>
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 18px; font-weight: bold; text-align: right;">{{ doc.get_formatted("grand_total") }}</td>
+                    </tr>
                   </tbody>
                 </table>
               </td>
@@ -89,10 +97,23 @@
                   <tbody>
                     <tr>
                       <td style="background-color: #fff9d9; border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
-                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px;">Pay securely online</h2>
+                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px;">💳 Pay securely online</h2>
                         <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px;">Pay {{ amount }} by card through Paystack.</p>
                         <a href="{{ payment_url }}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background-color: #073b24; color: #ffffff; text-decoration: none; padding: 15px 25px; border-radius: 6px; font-size: 14px; font-weight: bold; letter-spacing: 0.5px;">PAY NOW</a>
-                        <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 18px 0 0;">If you have already paid this invoice, please ignore this email.</p>
+                        <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 18px 0 0;">Secure online payment powered by Paystack. If you have already paid, please ignore this email.</p>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 0 40px 25px;">
+                <table border="0" width="100%" cellspacing="0" cellpadding="0">
+                  <tbody>
+                    <tr>
+                      <td style="background-color: #e8f5e9; border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
+                        <p style="color: #2e7d32; font-size: 14px; margin: 0;"><strong>📎 Your detailed invoice is attached to this email as a PDF</strong></p>
                       </td>
                     </tr>
                   </tbody>
@@ -123,7 +144,7 @@
                   <tbody>
                     <tr>
                       <td style="background-color: #f5f5f5; padding: 15px 20px; border-radius: 8px; text-align: left;">
-                        <p style="color: #666666; font-size: 11px; line-height: 1.6; margin: 0;"><strong>Terms and conditions:</strong> Payment is due by the date above. A 48-hour notice is required to reschedule services. Accounts overdue by 14 or more days may incur a 10% late fee.</p>
+                        <p style="color: #666666; font-size: 11px; line-height: 1.6; margin: 0;"><strong>Terms &amp; Conditions:</strong> Payment is due by the date specified. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days may incur a 10% late fee.</p>
                       </td>
                     </tr>
                   </tbody>
@@ -131,9 +152,47 @@
               </td>
             </tr>
             <tr>
-              <td style="background-color: #073b24; padding: 20px 40px; text-align: center;">
-                <p style="color: #ffffff; font-size: 13px; line-height: 1.7; margin: 0;">Your lawn, Our Passion</p>
+              <td style="padding: 10px 40px 0; text-align: left;">
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0;">Thank you for your continued trust in Evergro Landscapers. We appreciate your business! 🌱</p>
               </td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 40px 25px; text-align: left;">
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 15px;">Warm regards,</p>
+                <div style="background-color: #f5f5f5; border-radius: 10px; border-left: 4px solid #073b24; padding: 20px;">
+                  <table border="0" width="100%" cellspacing="0" cellpadding="0">
+                    <tbody>
+                      <tr>
+                        <td width="65" valign="top">
+                          <div style="width: 55px; height: 55px; background-color: #073b24; border-radius: 50%; text-align: center; line-height: 55px; color: #ffffff; font-size: 20px; font-weight: bold;">EL</div>
+                        </td>
+                        <td valign="middle" style="padding-left: 15px;">
+                          <div style="font-weight: bold; color: #000000; font-size: 16px;">The Evergro Landscapers Team</div>
+                          <div style="color: #666666; font-size: 13px; margin: 3px 0;">Your Friendly Neighborhood Landscapers</div>
+                          <a style="color: #073b24; text-decoration: none; font-size: 13px; font-weight: bold;" href="https://landscapers.evergro.co.za">www.landscapers.evergro.co.za</a>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color: #073b24; padding: 30px 40px; text-align: center;">
+                <p style="color: #ffffff; font-size: 18px; font-weight: bold; margin: 0 0 5px;">Evergro Landscapers</p>
+                <p style="color: #8bc53f; font-size: 12px; margin: 0 0 15px; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">Professional Landscaping and Garden Maintenance</p>
+                <p style="color: #cccccc; font-size: 12px; margin: 0 0 15px; line-height: 1.6;">66 HF Verwoerd St, Heidelberg, Gauteng, 1441<br />Phone: 082 925 4447 | hello@landscapers.evergro.co.za</p>
+                <div style="padding-bottom: 10px;">
+                  <a href="https://facebook.com/evergrolandscapers" style="text-decoration: none; margin: 0 8px;"><img src="https://img.icons8.com/?size=100&amp;id=118467&amp;format=png&amp;color=FFFFFF" width="28" height="28" style="border: 0;" alt="Facebook" /></a>
+                  <a href="https://instagram.com/evergrolandscapers" style="text-decoration: none; margin: 0 8px;"><img src="https://img.icons8.com/?size=100&amp;id=59813&amp;format=png&amp;color=FFFFFF" width="28" height="28" style="border: 0;" alt="Instagram" /></a>
+                  <a href="https://tiktok.com/@evergrolandscapers" style="text-decoration: none; margin: 0 8px;"><img src="https://img.icons8.com/?size=100&amp;id=118638&amp;format=png&amp;color=FFFFFF" width="28" height="28" style="border: 0;" alt="TikTok" /></a>
+                </div>
+                <p style="color: #8bc53f; font-size: 11px; margin: 0;">@evergrolandscapers</p>
+                <p style="color: #666666; font-size: 9px; margin: 15px 0 0;">&copy; {{ frappe.utils.nowdate()[:4] }} Evergro Landscapers. All rights reserved.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="background-color: #e5d403; height: 6px; border-radius: 0 0 12px 12px;"></td>
             </tr>
           </tbody>
         </table>

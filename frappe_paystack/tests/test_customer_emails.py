@@ -242,6 +242,8 @@ class TestTemplates(CustomerEmailTestCase):
         self.assertIn("https://pay", email["message"])
         self.assertIn("already paid", email["message"])
         self.assertNotIn("Account Number", email["message"])
+        self.assertIn("Warm regards", email["message"])
+        self.assertIn("All rights reserved", email["message"])
 
     def test_default_templates_keep_staff_edits(self):
         """Running the setup again never overwrites a template staff changed."""
@@ -361,4 +363,7 @@ class TestSalesOrderEmail(CustomerEmailTestCase):
         self.assertIn("https://pay", email["message"])
         self.assertIn("R 800.00", email["message"])
         self.assertIn("already paid", email["message"])
+        self.assertIn("CONFIRM SCHEDULE", email["message"])
+        self.assertIn(self.order_doc().get_formatted("delivery_date"), email["message"])
         self.assertNotIn("Account Number", email["message"])
+        self.assertIn("Warm regards", email["message"])

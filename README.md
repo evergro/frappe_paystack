@@ -300,7 +300,9 @@ Sending again reuses the open Payment Request, so the customer never gets two li
 
 ### Sales Order email
 
-When a Sales Order is submitted, the app does the same with the **Sales Order Email Template**: one Paystack Payment Request for the order total less any advance paid, and the order PDF attached. It goes to every customer with an email, including customers with a saved card, because a saved card is charged only for subscription invoices. An order already paid in full gets no email.
+When a Sales Order is submitted, the app does the same with the **Sales Order Email Template**: one Paystack Payment Request for the order total less any advance paid, and the order PDF attached. It goes to every customer with an email, including customers with a saved card, because a saved card is charged only for subscription invoices. An order already paid in full gets no email. Payment on an order is due by its delivery date (the scheduled service date), so the template shows that date as both.
+
+Both default templates follow the Evergro email standard (the production quotation email): header, summary, items table with a total row, Paystack button, PDF note, contact details, terms, the "Warm regards" signature and the full footer.
 
 On install and migrate the app creates the templates **Invoice - Pay Online** and **Sales Order - Pay Online** if they are missing. It never overwrites a template you changed.
 
