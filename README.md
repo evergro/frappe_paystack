@@ -502,6 +502,10 @@ alone.
 
 When a Sales Invoice or Sales Order is paid by bank transfer or cash, or is cancelled, or its Payment Request is cancelled, its Paystack link stops working. The check runs in the background after the save commits (`utils/stale_links.py`): it books any payment Paystack took, cancels the open Payment Request nobody is paying, and deletes the Pending Payment Logs. A log is deleted only when Paystack reports no payment, or an abandoned or failed one, on its last attempt. A log holding a capture, a Payment Entry or a payment still processing is kept. A comment on the document lists what was cancelled and deleted. A daily job runs the same check on every document that still has a Pending log.
 
+### Subscription status
+
+ERPNext recalculates a Subscription's status once a night. A Payment Entry, Journal Entry, credit note or cancellation that changes what a subscription invoice owes now queues a refresh (`utils/subscription_status.py`) that runs ERPNext's own rule a moment after the commit, saves the status only when it changed and comments on the Subscription why. A failure goes to the Error Log and the nightly job still corrects it.
+
 ### Scheduled jobs
 
 | Frequency | Job |

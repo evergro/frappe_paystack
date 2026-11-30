@@ -248,6 +248,7 @@ frappe_paystack/
 │   │   ├── test_setup.py
 │   │   ├── test_stale_links.py
 │   │   ├── test_subscription.py
+│   │   ├── test_subscription_status.py
 │   │   ├── test_sweep.py
 │   │   ├── test_utils.py
 │   │   ├── test_webhook_rate_limit.py
@@ -271,6 +272,7 @@ frappe_paystack/
 │   │   ├── settlement.py
 │   │   ├── stale_links.py
 │   │   ├── subscription.py
+│   │   ├── subscription_status.py
 │   │   ├── sweep.py
 │   │   └── utils.py
 │   ├── www/
