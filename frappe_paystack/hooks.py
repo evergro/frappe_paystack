@@ -39,7 +39,13 @@ update_website_context = ["frappe_paystack.utils.portal.apply_payment_state"]
 
 doc_events = {
     "Sales Invoice": {
-        "on_submit": "frappe_paystack.events.sales_invoice_on_submit",
+        "on_submit": [
+            "frappe_paystack.events.sales_invoice_on_submit",
+            "frappe_paystack.utils.customer_emails.queue_payment_request_email",
+        ],
+    },
+    "Sales Order": {
+        "on_submit": "frappe_paystack.utils.customer_emails.queue_payment_request_email",
     },
 }
 

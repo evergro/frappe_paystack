@@ -1,7 +1,7 @@
 """Registers Paystack as a standard Payment Gateway, on install and from patches."""
 
 import json
-from typing import Any, Dict, List
+from typing import Any
 
 import frappe
 from frappe import _
@@ -21,6 +21,14 @@ SETTLEMENT = "Paystack Settlement"
 
 NUMBER_CARD = "Number Card"
 DASHBOARD_CHART = "Dashboard Chart"
+
+# The Payment Gateway Account message ERPNext ships; replacing it loses no staff edit.
+ERPNEXT_DEFAULT_MESSAGE = "Please click on the link below to make your payment"
+PAYMENT_REQUEST_MESSAGE_FILE = "payment_request_message.html"
+
+# The receipt Notification; created switched off so a site starts sending only when staff enable it.
+RECEIPT_NOTIFICATION = "Payment Received - Thank You"
+RECEIPT_MODES = ("EFT", "Bank Transfer", "Paystack")
 
 # Error Log title prefix the unreviewed-errors card counts by.
 ERROR_TITLE_PREFIX = "Paystack"
@@ -97,7 +105,7 @@ NUMBER_CARDS = [
     },
 ]
 
-DASHBOARD_CHARTS: List[Dict[str, Any]] = [
+DASHBOARD_CHARTS: list[dict[str, Any]] = [
     {
         "chart_name": "Paystack Payments Captured",
         "chart_type": "Sum",
@@ -312,6 +320,80 @@ def after_install() -> None:
     create_payment_gateway_record()
     create_payment_gateway_accounts_for_existing_settings()
     create_dashboard_widgets()
+    ensure_message_fields_keep_jinja()
+    ensure_payment_request_message()
+    ensure_receipt_notification()
+
+
+def default_payment_request_message() -> str:
+    """Return the payment request email this app ships."""
+    path = frappe.get_app_path(
+        "frappe_paystack", "templates", "emails", PAYMENT_REQUEST_MESSAGE_FILE
+    )
+    return frappe.read_file(path)
+
+
+def ensure_message_fields_keep_jinja() -> None:
+    """
+    Stop Frappe sanitising the payment request message on save.
+
+    Sanitising moves Jinja tags that sit between table rows, which breaks the template.
+    """
+    for doctype in ("Payment Gateway Account", "Payment Request"):
+        frappe.make_property_setter(
+            {
+                "doctype": doctype,
+                "fieldname": "message",
+                "property": "ignore_xss_filter",
+                "value": "1",
+                "property_type": "Check",
+            },
+            is_system_generated=False,
+        )
+        frappe.clear_cache(doctype=doctype)
+
+
+def ensure_receipt_notification() -> None:
+    """Create the payment receipt Notification when missing, never changing one staff edited."""
+    if frappe.db.exists("Notification", RECEIPT_NOTIFICATION):
+        return
+
+    path = frappe.get_app_path("frappe_paystack", "templates", "emails", "payment_received.html")
+    notification = frappe.get_doc(
+        {
+            "doctype": "Notification",
+            "name": RECEIPT_NOTIFICATION,
+            "subject": "Payment Received ✅ Thank You | {{ doc.name }}",
+            "document_type": "Payment Entry",
+            "event": "Submit",
+            "channel": "Email",
+            "enabled": 0,
+            "message_type": "HTML",
+            "message": frappe.read_file(path),
+            "condition": (
+                'doc.payment_type == "Receive" and doc.party_type == "Customer" '
+                f"and doc.mode_of_payment in {RECEIPT_MODES!r}"
+            ),
+            "recipients": [{"receiver_by_document_field": "contact_email"}],
+        }
+    )
+    notification.insert(ignore_permissions=True)
+
+
+def ensure_payment_request_message() -> None:
+    """Give each Paystack Payment Gateway Account the default email, unless staff wrote their own."""
+    for account in frappe.get_all(
+        "Payment Gateway Account",
+        filters={"payment_gateway": "Paystack"},
+        fields=["name", "message"],
+    ):
+        if (account.message or "").strip() in ("", ERPNEXT_DEFAULT_MESSAGE):
+            frappe.db.set_value(
+                "Payment Gateway Account",
+                account.name,
+                "message",
+                default_payment_request_message(),
+            )
 
 
 def create_payment_gateway_record() -> None:
@@ -360,6 +442,7 @@ def create_payment_gateway_account(
             "currency": currency,
             "company": company,
             "is_default": 1,
+            "message": default_payment_request_message(),
         }
     )
     pga.flags.ignore_permissions = True

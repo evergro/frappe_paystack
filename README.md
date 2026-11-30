@@ -280,6 +280,60 @@ The same two Jinja helpers are available in your own print formats:
 
 Both return an empty string when there is no open link.
 
+## Customer emails
+
+### Payment request email for invoices and orders
+
+When a Sales Invoice or Sales Order is submitted, the app creates a Paystack **Payment Request** for the amount still unpaid, and ERPNext emails it to the customer. ERPNext attaches the invoice or order as a PDF in its default print format and logs the email on the document's timeline.
+
+Switch each one on in the **Customer Emails** section of the company's enabled **Paystack Gateway Setting**:
+
+- **Email a Payment Request When a Sales Invoice Is Submitted**
+- **Email a Payment Request When a Sales Order Is Submitted**
+
+The request is made in the background after the submit is saved, so a mail or gateway error never stops the document from submitting. A failure is written to the Error Log on that document. The email goes to the document's contact email, else the customer's email. A customer with neither gets a comment instead.
+
+No request is made for a credit note, a document with nothing unpaid, or a subscription invoice that the daily job will charge to a saved card. A Sales Order goes to every customer, saved card or not. If an open request already exists, nothing new is sent. To send again, cancel the open request and create a new one (ERPNext hides **Resend Payment Email** once a Paystack request has its link, because its status is then Initiated). If the send fails, the request is undone and the error is logged on the document, so nothing half-sent is left behind.
+
+The subject is `Your invoice from <company> | <invoice>` or `Your order from <company> | <order>`.
+
+### Seeing the email
+
+The request's **Message** field shows the template with its Jinja, because ERPNext renders it only when it sends. The email as the customer gets it is the **Communication** in the invoice's or order's activity, and in **Email Queue**.
+
+On a dev site, set `mute_emails` in the site config and add a default outgoing Email Account. Without an outgoing account the send fails and nothing appears in the activity.
+
+### Sending one by hand
+
+On the invoice or order, click **Create → Payment Request** and submit it. The customer gets the same email (ERPNext's subject, `Payment Request for <name>`, which you can change before submitting).
+
+### Changing the email
+
+The email is one template for invoices and orders: **Payment Gateway Account → Paystack → Default Payment Request Message**. ERPNext copies it into each new request's **Message**, so a change applies to requests made after it. On install and migrate the app puts its default there (`frappe_paystack/templates/emails/payment_request_message.html`) only when the field is empty or still holds ERPNext's "Please click on the link below to make your payment". It never overwrites a message you wrote.
+
+The template is Jinja and sees:
+
+| Variable | Value |
+| :--- | :--- |
+| `doc` | The Sales Invoice or Sales Order. Branch with `{% if doc.doctype == "Sales Order" %}`. Use `doc.name`, `doc.customer_name`, `doc.items`, `doc.grand_total`, `doc.outstanding_amount`, `doc.delivery_date`, and `doc.get_formatted("grand_total")` |
+| `payment_url` | The Paystack checkout link |
+| `frappe.utils.formatdate(...)` | Formats a date |
+
+The app sets **Ignore XSS Filter** on both message fields (Payment Gateway Account and Payment Request), because Frappe's sanitising moves Jinja tags that sit between table rows and breaks the template. Write comparisons without `<` or `>` anyway, for example `{% if doc.discount_amount %}`.
+
+This template is not an Email Template, so it does not appear in the **Email** dialog. The dialog gives an Email Template only the document's own fields (`name`, `customer_name`, ...), never `doc`, so a template written for the dialog must not use `doc.`.
+
+### Payment receipt
+
+A standard **Notification** called **Payment Received - Thank You** emails the customer a receipt when a Payment Entry is submitted. The app creates it on install and migrate, **switched off**, and never changes it after that. Switch it on and edit it in **Notification → Payment Received - Thank You**.
+
+- It fires for a received payment from a customer (`payment_type` Receive, `party_type` Customer) whose mode of payment is in the list in its **Condition**: EFT, Bank Transfer and Paystack. Change the list there.
+- It goes to the payment's **Contact Email**, which ERPNext fills from the payment's contact person (taken from the invoice when you use **Create → Payment**). A payment without one gets no receipt.
+- The receipt is logged in the payment's activity as an Automated Message.
+- Paystack payments booked by the webhook have no mode of payment until spec 004 Phase 4, so they get a receipt only after that.
+- The **Leave a Google review** button links to Evergro's Google review page, written in the message like the phone number and address. Change it there if the link changes; the portal's **Rate us on Google** uses the Company's **Google review link**.
+- The message is HTML Jinja with `doc` (the Payment Entry): `doc.party_name`, `doc.name`, `doc.get_formatted("paid_amount")`, `doc.mode_of_payment`, `doc.references`.
+
 ## After payment
 
 ### Webhook handling
