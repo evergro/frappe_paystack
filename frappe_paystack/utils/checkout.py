@@ -3,6 +3,7 @@
 from typing import Any, Optional
 
 import frappe
+from frappe import _
 import html
 import re
 from frappe.utils import flt, formatdate, getdate, strip_html, fmt_money
@@ -60,11 +61,12 @@ def is_subscription(order: Any) -> bool:
 
 def order_lines(order):
     lines = []
+    recurring = subscription_view(order).get("recurring_items") or []
     for row in order.get("items") or []:
         name = html.unescape(row.item_name or row.item_code)
         parts = [b for b in bullets(row.description) if b != name]
         lines.append({"name": name, "description": parts[0] if len(parts) == 1 else "", "bullets": parts if len(parts) > 1 else [],
-                      "qty": flt(row.qty), "amount": flt(row.amount), "amount_text": fmt_money(flt(row.amount), currency=order.currency)})
+                      "qty": flt(row.qty), "amount": flt(row.amount), "recurring": 1 if row.get("item_code") in recurring else 0, "amount_text": fmt_money(flt(row.amount), currency=order.currency)})
     return lines
 
 def document_label(order: Any) -> str:
@@ -137,6 +139,59 @@ def owner_view(company: str, order: Any) -> dict:
     }
 
 
+def period_text(plan: str) -> str:
+    """How often a plan bills: "a month", or "every 3 months", "a year" and so on."""
+    interval, count = frappe.db.get_value("Subscription Plan", plan, ["billing_interval", "billing_interval_count"])
+    unit = (interval or "Month").lower()
+    count = int(count or 1)
+    return _("a {0}").format(unit) if count == 1 else _("every {0} {1}s").format(count, unit)
+
+
+def recurring_amount(subscription: Any) -> float:
+    """
+    What each later invoice of the subscription comes to.
+
+    Priced the way ERPNext prices the next invoice: each plan's rate for the
+    current period times its quantity, less the subscription's own discount.
+    """
+    from erpnext.accounts.doctype.subscription_plan.subscription_plan import get_plan_rate
+
+    total = sum(
+        flt(get_plan_rate(row.plan, row.qty, subscription.party, subscription.current_invoice_start, subscription.current_invoice_end))
+        * flt(row.qty)
+        for row in subscription.plans
+    )
+    total -= total * flt(subscription.additional_discount_percentage) / 100
+    total -= flt(subscription.additional_discount_amount)
+    return max(0.0, flt(total, 2))
+
+
+def subscription_view(order: Any) -> dict:
+    """
+    For an invoice a Subscription raised: what is due today and what comes every month.
+
+    Staff can add once-off work (a cleanup) to the first invoice, so the
+    invoice total is not the monthly amount.
+    """
+    if not is_subscription(order) or not frappe.db.exists("Subscription", order.subscription):
+        return {}
+
+    subscription = frappe.get_doc("Subscription", order.subscription)
+    monthly = fmt_money(recurring_amount(subscription), currency=order.currency)
+    period = period_text(subscription.plans[0].plan) if subscription.plans else _("a month")
+    today = fmt_money(flt(order.get("outstanding_amount")) or flt(order.get("grand_total")), currency=order.currency)
+    company = frappe.db.get_value("Company", order.company, "company_name") or order.company
+    return {
+        "monthly_text": monthly,
+        "period_text": period,
+        "recurring_items": sorted({frappe.db.get_value("Subscription Plan", row.plan, "item") for row in subscription.plans}),
+        "consent_text": _(
+            "You agree that {0} will charge your card {1} now, then {2} {3} until you cancel. "
+            "You can cancel at any time via WhatsApp, email or call."
+        ).format(company, today, monthly, period),
+    }
+
+
 def checkout_view(company: str, order: Any) -> dict:
     """Return the customer-facing details the checkout page adds to the amounts."""
     customer = order.get("customer")
@@ -157,6 +212,8 @@ def checkout_view(company: str, order: Any) -> dict:
         "taxes_text": fmt_money(flt(order.get("total_taxes_and_charges")), currency=order.currency),
         "billing_address": address_text(customer, BILLING_ADDRESS_TYPE),
         "service_address": service_address(customer),
+        **subscription_view(order),
+        # The Summer Special's own wording wins
         **authorise_view(order),
         **owner_view(company, order),
     }

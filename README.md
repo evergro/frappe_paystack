@@ -146,6 +146,13 @@ When the logged-in user is a contact of the document's customer (ERPNext's
   the customer's primary Contact and billing Address. A guest can only type a receipt email
   when none is known.
 
+#### A subscription's first invoice
+
+An invoice a Subscription raised may also carry once-off items. The page shows the invoice as
+due today, then the monthly amount from the Subscription itself (each plan's rate for the period
+times its quantity, less the Subscription's discount), tags lines **Monthly** or **Once-off**, and
+the stored consent names both amounts.
+
 #### Payment attempts
 
 Paystack refuses a reference it has seen, so each attempt on a link gets its own:

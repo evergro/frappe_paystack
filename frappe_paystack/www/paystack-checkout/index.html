@@ -52,7 +52,7 @@
 						<li v-for="(line, i) in doc.lines" :key="i">
 							<span class="ev-qty">[% line.qty %]</span>
 							<span class="ev-line-text">
-								<strong>[% line.name %]</strong>
+								<strong>[% line.name %] <span class="ev-line-tag" v-if="isSubscription && !doc.authorise">[% line.recurring ? '{{ _("Monthly") }}' : '{{ _("Once-off") }}' %]</span></strong>
 								<small v-if="line.description">[% line.description %]</small>
 								<small v-if="line.bullets && line.bullets.length"><ul class="ev-bullets"><li v-for="b in line.bullets" :key="b">[% b %]</li></ul></small>
 							</span>
@@ -69,7 +69,8 @@
 					<div class="ev-total"  v-if="!doc.authorise">
 						<div>
 							<strong>{{ _("Total due today") }}</strong>
-							<small v-if="isSubscription">{{ _("Then charged monthly until you cancel") }}</small>
+							<small v-if="isSubscription && doc.monthly_text">{{ _("Then") }} <strong class="ev-monthly">[% doc.monthly_text %]</strong> [% doc.period_text %] {{ _("until you cancel") }}</small>
+							<small v-else-if="isSubscription">{{ _("Then charged monthly until you cancel") }}</small>
 							<small v-else>{{ _("No recurring or annual charge") }}</small>
 						</div>
 						<span class="ev-total-amount">[% formattedChargeAmount %]</span>

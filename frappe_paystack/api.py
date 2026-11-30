@@ -791,7 +791,8 @@ def record_consent(reference: str, save_card: int = 0, consent: int = 0) -> bool
 
         values.update({
             "consent_at": now_datetime(),
-            "consent_text": _(
+            # The words the customer ticked: today's amount and the monthly amount, from the page's own view
+            "consent_text": checkout_view(log.company, order).get("consent_text") or _(
                 "You agree that {0} will charge your card the amount above "
                 "now and on a recurring monthly basis until you cancel. "
                 "You can cancel at any time via WhatsApp, email or call."

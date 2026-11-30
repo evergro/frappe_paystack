@@ -211,3 +211,7 @@ html:has(.ev-page--embed), html:has(.ev-page--embed) body { background: transpar
 .ev-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ev-edit-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .ev-edit-actions .ev-button { margin-top: 0; }
+
+/* A subscription's first invoice: which lines come back every month */
+.ev-line-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--ev-mint); color: #1d7a45; font-size: 10px; font-weight: 700; vertical-align: middle; }
+.ev-total small .ev-monthly { display: inline; font-size: inherit; color: var(--ev-green); }
