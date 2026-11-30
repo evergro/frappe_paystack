@@ -1,6 +1,6 @@
-# 001 Customer emails from Email Templates
+# 001 Customer emails
 
-Status: Phases 1 and 2 done, Phase 3 next
+Status: Redesigned 2026-11-30 (Payment Request email). Phase 1 next, rebuilt on the new design
 
 ## Problem
 
@@ -10,23 +10,24 @@ Staff send invoices by hand. The Paystack link reaches a customer only when some
 
 1. A submitted Sales Invoice (subscriptions) or Sales Order (once-off jobs for leads) emails the customer once: the document as a PDF and a Paystack link. No bank details.
 2. A submitted Payment Entry for EFT, bank transfer or Paystack emails the customer a receipt.
-3. Every email is an Email Template that staff edit in Desk, and the README lists the variables each one can use.
+3. Staff edit every email in Desk, in one place each, and an agent can send the same payment email by hand.
 
 ## Decisions
 
 | Decision | Choice | Why |
 | :--- | :--- | :--- |
 | App | `frappe_paystack` | It already owns Payment Requests, checkout and booking a Paystack payment |
-| Pay link | A Payment Request made with the existing `payment_request_checkout_url()` | It reuses an open request, so a resend never makes a second one, and the webhook books the payment the same way as today |
-| Who sends | This app sends with `frappe.sendmail`. The Payment Request is created with `mute_email` | ERPNext's request email gives the template only `doc` and `payment_url` and attaches the PDF without our control |
-| Template context | Every field of the document at the top level, plus `doc`, plus the extras listed under Data | The existing Evergro templates already use top-level fields (the Desk email dialog renders that way), so they keep working |
-| Configuration | Link fields to Email Template on Paystack Gateway Setting. An empty link turns that email off | Explicit, per company, no hard-coded names |
-| Receipt modes | A Small Text list of Mode of Payment names on Paystack Gateway Setting, one per line | Same pattern as `allowed_webhook_ips`. No new child doctype |
+| Who sends | ERPNext's own Payment Request email. Submitting a request sends it, attaches the invoice or order PDF in its default print format, and logs it on the document's timeline | Chosen by the owner on 2026-11-30. No sending or rendering code of ours. Staff already send requests this way on production |
+| Template | One template, in **Payment Gateway Account → Default Payment Request Message**. It sees `doc` (the Sales Invoice or Sales Order) and `payment_url`, and branches on `doc.doctype` | ERPNext copies this field into each new request's Message. One place to edit, and manual requests get the same email. A Notification cannot attach the invoice PDF (it attaches the Payment Request's own print) |
+| Automatic send | A small `on_submit` hook creates and submits the Payment Request after the submit commits, with email on | ERPNext never creates a request on its own. Chosen by the owner |
+| Manual send | An agent uses **Create → Payment Request** on the invoice or order, or **Resend Payment Email** on the request | Standard ERPNext, same template |
+| Subject | The hook sets `Your invoice from Evergro Landscapers \| <name>` or `Your order from Evergro Landscapers \| <name>` | Chosen by the owner. ERPNext's own subject is `Payment Request for <name>`, which manual requests keep |
+| Configuration | Two checkboxes on Paystack Gateway Setting: email a payment request when a Sales Invoice is submitted, and when a Sales Order is submitted | Explicit on/off per document type. The template is no longer named here |
+| Pay link | The existing `payment_request_checkout_url()` path. An open request is reused, so a resubmit never makes a second link | Same booking path as today |
 | When to send | Enqueued after the submit commits | A mail or gateway error must never stop an invoice from submitting. Failures go to the Error Log on that document |
-| Skip | Credit notes, nothing outstanding, no customer email, and subscription invoices a saved card will be charged for | Chosen by the owner. "Charged automatically" is the existing rule in `utils/subscription.py`: gateway has `auto_charge_subscriptions`, invoice has a subscription, customer has a usable saved card |
-| Sales Order skip | A Sales Order emails every customer, saved card or not | Answered by the owner: Evergro may charge a saved card only for subscription invoices |
-| Already paid | The invoice template says "If you have already paid, please ignore this email" | Asked for by the owner, like large companies do |
-| Default templates | A patch creates `Invoice - Pay Online`, `Sales Order - Pay Online` and `Payment Received - Thank You` only when missing | Safe to run twice, and never overwrites a template staff edited. Not fixtures, because fixtures would overwrite edits on migrate |
+| Skip | Credit notes, nothing outstanding, no customer email, and subscription invoices a saved card will be charged for | Unchanged. A Sales Order emails every customer, saved card or not |
+| Default message | The app ships a default template file (production's "Payment Request" Email Template, with the Evergro email standard). Setup writes it into the gateway account's message only when that message is empty | Never overwrites a message staff edited. Production's placeholder text is replaced by hand in Phase 4 |
+| Receipt email | Open question 1 | |
 
 ## Data
 
@@ -34,46 +35,38 @@ New fields on **Paystack Gateway Setting**, section "Customer emails":
 
 | Field | Type | Phase |
 | :--- | :--- | :--- |
-| `sales_invoice_email_template` | Link Email Template | 1 |
-| `sales_order_email_template` | Link Email Template | 2 |
-| `payment_received_email_template` | Link Email Template | 3 |
-| `payment_received_modes` | Small Text | 3 |
+| `email_sales_invoice_payment_request` | Check | 1 |
+| `email_sales_order_payment_request` | Check | 1 |
+| `payment_received_modes` | Small Text | 2 |
 
-No new doctype. No custom field on a standard doctype.
+Removed (never on production): `sales_invoice_email_template`, `sales_order_email_template`, the `Invoice - Pay Online` and `Sales Order - Pay Online` Email Templates and their files.
 
-Template variables:
+No new doctype. No custom field on a standard doctype. The template lives in the standard field **Payment Gateway Account → message**.
 
-| Email | Top level | Extras |
-| :--- | :--- | :--- |
-| Sales Invoice | Every Sales Invoice field (`name`, `customer_name`, `posting_date`, `due_date`, `grand_total`, `outstanding_amount`, `currency`, `items`) | `doc`, `payment_url`, `amount` (formatted amount due), `payment_request` |
-| Sales Order | Every Sales Order field (`name`, `customer_name`, `transaction_date`, `delivery_date`, `grand_total`, `currency`, `items`) | `doc`, `payment_url`, `amount`, `payment_request` |
-| Payment Received | Every Payment Entry field (`name`, `party_name`, `paid_amount`, `posting_date`, `mode_of_payment`, `reference_no`, `references`) | `doc`, `amount` (formatted amount paid) |
+Template variables (ERPNext renders the message with `restrict_globals`):
+
+| Variable | Value |
+| :--- | :--- |
+| `doc` | The Sales Invoice or Sales Order. `doc.doctype`, `doc.name`, `doc.customer_name`, `doc.items`, and formatted values with `doc.get_formatted("grand_total")` |
+| `payment_url` | The Paystack checkout link |
 
 ## Phases
 
-### Phase 1: Sales Invoice email
+### Phase 1: Payment Request email for invoices and orders
 
-Build: the setting field, `utils/customer_emails.py` (render a template for a document, send it with the PDF), the Sales Invoice `on_submit` hook that enqueues it, the skip rules, the default `Invoice - Pay Online` template patch, README section "Customer emails" with the variable table.
+Build: the two checkboxes; the `on_submit` hook for Sales Invoice and Sales Order that enqueues `create_payment_request` (skip rules, our subject, email on); the default message file and the setup step that writes it into an empty gateway account message; README section "Customer emails". Delete the Email Template sending code, the two template fields, the two Email Templates, their files and their patch.
 
-Check automatically: unit tests for the context (top-level fields, `payment_url`), each skip rule, no second Payment Request on a resend, an empty setting sends nothing.
+Check automatically: tests that submitting an invoice or order makes one submitted Payment Request with our subject and email on; each skip rule; an unticked box makes nothing; a resubmit reuses the open request; the default message renders for an invoice and an order with `doc` and `payment_url` only; setup never overwrites a non-empty message.
 
-Check by hand: on `evergro.local` set the template, submit an invoice for a customer with an email, open the Email Queue: subject and body rendered, PDF attached, the button opens the Paystack checkout.
+Check by hand: on `evergro.local` tick both boxes, submit an invoice and an order, open each Payment Request: subject, rendered message, PDF attachment in the Email Queue, the link opens the checkout. Then **Create → Payment Request** by hand on another invoice: same message.
 
-### Phase 2: Sales Order email
+### Phase 2: Payment received email
 
-Build: `sales_order_email_template`, the Sales Order `on_submit` hook through the same code, the default `Sales Order - Pay Online` template.
+Build and check as decided in open question 1.
 
-Check automatically: tests for the Sales Order context and skip rules. Check by hand: submit a Sales Order on `evergro.local` and read the Email Queue.
+### Phase 3: Production
 
-### Phase 3: Payment received email
-
-Build: `payment_received_email_template`, `payment_received_modes`, the Payment Entry `on_submit` hook (Receive, party type Customer, mode in the list), the default template.
-
-Check automatically: tests for each mode, a mode not in the list, a Paystack payment booked by the webhook. Check by hand: book an EFT Payment Entry and a Paystack test payment on `evergro.local`, read the Email Queue.
-
-### Phase 4: Production
-
-Ask first. Update the three production templates (remove bank details, add the "already paid" line), set the fields on the live gateway setting, deploy, submit one real invoice to a staff address.
+Ask first. Put the template into the production gateway account's Default Payment Request Message, tick the boxes, deploy, submit one real invoice to a staff address.
 
 ## Tests
 
@@ -81,13 +74,14 @@ Ask first. Update the three production templates (remove bank details, add the "
 
 ## Out of scope
 
-- A "Resend" button on the invoice. The standard Desk email dialog can still send a template by hand.
+- Our own resend button. ERPNext's **Resend Payment Email** on the request does it.
 - Overdue reminders (the `Payment Reminder - Overdue` template).
 - Removing bank details from print formats.
+- Making the Desk email dialog render the payment template. The dialog is for other emails; payment emails go through a Payment Request.
 
 ## Open questions
 
-None.
+1. Payment received email: a standard Notification on Payment Entry (no code, staff edit it in Desk, condition on Receive, Customer and the mode of payment) or the old plan (hook plus Email Template)? A Notification is the same idea as the Payment Request email: standard ERPNext, one place to edit.
 
 ## Progress
 
@@ -95,3 +89,4 @@ None.
 - 2026-11-30: Phase 1 done. `utils/customer_emails.py`, the `sales_invoice_email_template` field, the `Invoice - Pay Online` template (`templates/emails/invoice_pay_online.html`, created by `setup.ensure_email_templates()` on install and by patch `create_email_templates`), README "Customer emails". 14 tests in `test_customer_emails.py` pass, as do `test_events`, `test_payment_gateway` and `test_payment_entry`. Changes from the plan: the template is read straight from the enabled gateway row, because `resolve_paystack_settings()` returns a fixed dict that carries the secret keys; the email goes through `frappe.core.doctype.communication.email.make` so it shows on the invoice timeline like a Desk email; the job runs as the user who submitted (accounts staff, or Administrator for scheduler-made subscription invoices). By hand on `evergro.local`: submitting an invoice made one Payment Request and a Communication with the rendered subject, R 650.00, the Paystack checkout link and the "already paid" line. The send then failed because the dev site has no default outgoing email account, and that failure was logged on the invoice as designed. Known issues on the dev site, which fail the same way on `version-15`: the full suite stops in ERPNext's test records (`Debtors - _TC` is NGN), `test_subscription` needs `custom_visits_per_month` on the test plan, and `test_setup` needs the POS field `request_for_payment`.
 - 2026-11-30: Phase 2 done. `sales_order_email_template`, the Sales Order `on_submit` hook through `queue_payment_request_email`, the `Sales Order - Pay Online` template (`templates/emails/sales_order_pay_online.html`), README "Sales Order email". 8 new tests (22 in `test_customer_emails.py`) pass, as do `test_events` and `test_payment_entry`. Changes from the plan: the amount due comes from the existing `api.get_payable_amount()` for both doctypes (outstanding on an invoice, total less advance paid on an order) instead of a new helper; the saved-card skip now checks the doctype, so the owner's "a Sales Order emails every customer" rule is explicit, not a side effect of Sales Order having no `subscription` field; the patch line `create_email_templates` carries a dated comment so sites that ran it in Phase 1 run it again and get the new template. The order template drops the invoice's due date and late-fee terms, because an order has no due date; it keeps the 48-hour reschedule notice. By hand on `evergro.local`: submitting `SAL-ORD-2026-00007` (R 450) made one Payment Request and a Communication with the rendered subject, order and service dates, R 450.00, the "already paid" line and a checkout link that opens for R 450.00; a resend reused the request. The send failed on the missing outgoing email account, logged on the order as in Phase 1. `ruff check` passes on the changed files; `hooks.py` and `setup.py` still have older ruff findings on lines this phase did not touch.
 - 2026-11-30: Templates brought to the Evergro email standard, asked for by the owner. The standard is production's "Auto Send Quotation to Contact" notification: items table with header and total rows, "PDF attached" note, closing line, "Warm regards" signature and the full footer with address and social links. `Sales Order - Pay Online` takes its wording from production's "Confirm Schedule" template (title "Confirm Your Service", button "CONFIRM SCHEDULE & PAY") and treats the delivery date as the payment due date, as the owner decided. `Invoice - Pay Online` takes the production "Invoice - To Client" wording and terms. The footer year is rendered, not typed. Both default template tests check the sign-off; 22 tests pass. Production has no Sales Order notification and its Sales Order print format is `Sales Order PD v2` while the doctype has no default print format, so the PDF uses "Standard" until a default is set (Phase 4).
+- 2026-11-30: Redesigned with the owner. The Desk email dialog could not render the two Email Templates, because it gives a template only the document's fields and they used `doc`, `payment_url` and `amount` from our code. Instead of fixing that, the owner chose ERPNext's own Payment Request email: one template in the gateway account's Default Payment Request Message, a small hook that creates the request on submit, our subject, and manual sends through Create → Payment Request. Production already sends requests this way by hand (requests 00033 to 00037), with the placeholder message "Please click on the link below to make your payment". The Phase 1 and 2 code on this branch (`9f83d9b`, `de453bb`, `acd03b8`) is replaced in the new Phase 1. The dialog fix is kept in `git stash` only for reference. Phases renumbered: 1 invoice and order, 2 payment received, 3 production.
