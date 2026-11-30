@@ -71,6 +71,20 @@ def open_payment_request(doc: Any, amount: float) -> str | None:
     )
 
 
+def ensure_request_mode(request: Any) -> None:
+    """Give a Paystack request the gateway's mode of payment, which ERPNext copies onto its Payment Entry."""
+    if request.mode_of_payment:
+        return
+
+    mode = frappe.db.get_value(
+        "Paystack Gateway Setting", {"enabled": 1, "company": request.get("company")}, "mode_of_payment"
+    )
+    if mode:
+        request.mode_of_payment = mode
+        if not request.is_new():
+            frappe.db.set_value("Payment Request", request.name, "mode_of_payment", mode, update_modified=False)
+
+
 def build_payment_request(
     doc: Any,
     amount: float,
@@ -122,6 +136,8 @@ def build_payment_request(
         "make_sales_invoice"
     ):
         request.make_sales_invoice = 1
+
+    ensure_request_mode(request)
 
     # make_payment_request hands back an unsaved draft.
     if request.get("__unsaved"):

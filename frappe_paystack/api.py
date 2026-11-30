@@ -38,6 +38,7 @@ from frappe_paystack.utils import (
 )
 from frappe_paystack.utils.payment_request import (
     can_bill_through_payment_request,
+    ensure_request_mode,
     payment_request_checkout_url,
     resolve_payment_entry,
 )
@@ -202,6 +203,7 @@ def notify_payment_authorized(log: Any) -> None:
             return
 
         request.flags.ignore_permissions = True
+        ensure_request_mode(request)
 
         # Webshop defines this hook to redirect the customer.
         if hasattr(request, "on_payment_authorized"):
