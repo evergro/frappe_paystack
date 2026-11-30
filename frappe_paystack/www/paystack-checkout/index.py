@@ -39,6 +39,10 @@ def get_context(context: dict) -> dict:
     An unknown reference yields a context with no doc and a null payload.
     """
     context.no_cache = 1
+    # Frappe embeds the session's token as it stands. A fresh login has none yet, so the page would
+    # carry "None", and its next POST fails once another page (the portal) creates the token.
+    if frappe.session.user != "Guest":
+        frappe.sessions.get_csrf_token()
     context.script_version = asset_version("js/paystack_checkout.js")
     context.style_version = asset_version("css/paystack_checkout.css")
     context.title = _("Complete Payment")
