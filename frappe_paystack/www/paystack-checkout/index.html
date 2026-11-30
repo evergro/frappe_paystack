@@ -176,16 +176,16 @@
               </span>
           </label>
 
-          <!-- Subscription consent checkbox only -->
-          <label class="ev-check" v-if="isSubscription">
+          <!-- Consent: shown whenever a card is kept, required before paying -->
+          <label class="ev-check" v-if="showsConsent">
               <input type="checkbox" v-model="consent">
               <span>
-                  [% doc.consent_text || '{{ _("You agree that") }} ' + doc.company_name + ' {{ _("will charge your card the amount above now and on a recurring monthly basis until you cancel. You can cancel at any time via WhatsApp, email or call.") }}' %]
+                  [% doc.consent_text %]
               </span>
           </label>
 
           <!-- One-time payment authorisation: no checkbox -->
-          <p class="ev-authorization" v-else>
+          <p class="ev-authorization" v-if="!isSubscription">
 				<span class="ev-authorization-icon">
 					<i class="fa fa-shield-check"></i>
 				</span>

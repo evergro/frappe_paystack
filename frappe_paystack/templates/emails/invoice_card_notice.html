@@ -8,7 +8,11 @@
 
 {% block intro %}
 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Thank you for choosing Evergro Landscapers for your lawn and garden maintenance. Please find your invoice below.</p>
+{% if is_overdue_notice %}
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your {{ "order" if doc.doctype == "Sales Order" else "invoice" }} below is overdue. As you agreed when you saved your card, we will charge it, and there is nothing for you to pay by hand.</p>
+{% else %}
 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">There is nothing for you to pay by hand: we will charge your card for this invoice.</p>
+{% endif %}
 {% endblock %}
 
 {% block notice %}

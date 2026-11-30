@@ -10,6 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, formatdate, getdate, now_datetime
 
+from frappe_paystack.api import get_payable_amount
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_emails import (
     CARD_NOTICE,
@@ -34,9 +35,9 @@ def get_next_charge_date(doc: Any):
     return max(getdate(doc.due_date), first_run)
 
 
-def get_card_description(doc: Any) -> str:
+def get_card_description(doc: Any, card: str | None = None) -> str:
     """Return the card in words for the customer, for example 'Visa card ending 4081'. Never the code."""
-    card = collectable_card(doc)
+    card = card or collectable_card(doc)
     brand, last4 = frappe.db.get_value("Paystack Customer Authorization", card, ["brand", "last4"])
     if not last4:
         return _("saved card")
@@ -56,6 +57,19 @@ def get_context(doc: Any, kind: str) -> dict:
             }
         )
     return context
+
+
+def render_overdue_notice(doc: Any, card: str, charge_date: Any) -> str:
+    """Render the card notice for an overdue invoice or order, charged on the given date."""
+    context = {
+        "doc": doc,
+        "card_description": get_card_description(doc, card),
+        "charge_date": formatdate(charge_date),
+        "charge_time": f"{COLLECTION_HOUR}:00",
+        "payable_amount": get_payable_amount(doc),
+        "is_overdue_notice": True,
+    }
+    return frappe.render_template(TEMPLATES[CARD_NOTICE], context)  # nosemgrep - constant template path
 
 
 def render_invoice_email(doc: Any, kind: str) -> str:

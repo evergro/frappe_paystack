@@ -108,7 +108,7 @@
 				saveCard: payload.variant === "subscription" || Boolean(payload.card_check),
 				// The saved card first, when the logged-in customer has one; else a new card in Paystack's window.
 				cardChoice: (payload.saved_cards || []).length ? payload.saved_cards[0].name : "new",
-				consent: payload.variant !== "subscription",
+				consent: false,
 			};
 		},
 
@@ -128,6 +128,12 @@
 			// The logged-in customer may fix their details; a guest only types a receipt email when none is known.
 			canEdit() {
 				return this.canPay && (Boolean(this.doc.is_owner) || this.needsEmail);
+			},
+
+			// The box shows whenever a card is kept: a subscription, a card check, or a new card the
+			// customer chose to save. Paying with a card already saved asks nothing new.
+			showsConsent() {
+				return this.isSubscription || Boolean(this.doc.card_check) || (this.saveCard && !this.usesSavedCard);
 			},
 
 			usesSavedCard() {
@@ -189,7 +195,7 @@
 			},
 
 			canSubmit() {
-				return !this.busy && this.isEmailValid && this.consent;
+				return !this.busy && this.isEmailValid && (!this.showsConsent || this.consent);
 			},
 
 			closedReason() {
@@ -242,8 +248,8 @@
 						method: "frappe_paystack.api.record_consent",
 						args: {
 							reference: this.doc.reference,
-							save_card: this.saveCard ? 1 : 0,
-							consent: this.consent ? 1 : 0,
+							save_card: this.saveCard && (this.isSubscription || !this.usesSavedCard) ? 1 : 0,
+							consent: this.showsConsent && this.consent ? 1 : 0,
 						},
 					});
 				} catch (error) {
