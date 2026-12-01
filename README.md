@@ -31,6 +31,21 @@ the POS screen and the invoice print format.
 - Five reports, a monitoring workspace and a reconciliation page.
 - Per company gateways, keys and accounts.
 
+## Guides
+
+Task by task guides for staff and new developers are in [docs/](docs/index.md):
+
+- [Take a payment and send the pay link](docs/guides/take-a-payment.md)
+- [Saved cards and recurring consent](docs/guides/saved-cards-and-recurring-consent.md)
+- [Auto-charge on the due date](docs/guides/auto-charge-on-the-due-date.md)
+- [Find lost payments with reconciliation](docs/guides/find-lost-payments-with-reconciliation.md)
+- [Clean up unpaid payment links](docs/guides/clean-up-unpaid-payment-links.md)
+- [Subscription status after a payment](docs/guides/subscription-status-after-payment.md)
+- [Customer emails and the payment message](docs/guides/customer-emails-and-the-payment-message.md)
+- [Payment reminders and Service Paused](docs/guides/payment-reminders-and-service-pause.md)
+- [Read the Paystack Dashboard](docs/guides/read-the-paystack-dashboard.md)
+- [Pay from the portal](docs/guides/pay-from-the-portal.md)
+
 ## Requirements
 
 | | |
