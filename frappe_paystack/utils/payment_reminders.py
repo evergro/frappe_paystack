@@ -337,6 +337,10 @@ def send_payment_reminders() -> None:
             settings = get_reminder_settings(company)
             for invoice in get_due_invoices(company, settings):
                 remind_with_savepoint(invoice, settings)
+        # Imported here because the pause reads this module's settings.
+        from frappe_paystack.utils.service_pause import update_service_pauses
+
+        update_service_pauses()
     finally:
         frappe.set_user(
             session_user

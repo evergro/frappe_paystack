@@ -161,5 +161,10 @@ def collect_subscription_payments() -> None:
         from frappe_paystack.utils.overdue_collection import collect_overdue_payments
 
         collect_overdue_payments()
+
+        # After the charges, so a card that was declined today is reminded about today (spec 008).
+        from frappe_paystack.utils.payment_reminders import send_payment_reminders
+
+        send_payment_reminders()
     finally:
         frappe.set_user(session_user)  # nosemgrep - restores the caller the job started as
