@@ -394,7 +394,7 @@ class TestReminderEmail(ReminderTestCase):
         text = self.text_of(self.send_level(1))
 
         self.assertIn(
-            "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue.",
+            "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue.",
             text,
         )
 

@@ -1,4 +1,4 @@
-"""Service pauses after 30 days overdue, shown as a Customer tag (spec 008 phase 3)."""
+"""Service pauses after 14 days overdue, shown as a Customer tag (spec 008 phase 3)."""
 
 from unittest.mock import patch
 
@@ -44,28 +44,28 @@ class TestServicePause(ReminderTestCase):
             },
         )
 
-    def test_a_customer_thirty_days_overdue_is_paused(self):
-        self.make_overdue(30)
+    def test_a_customer_fourteen_days_overdue_is_paused(self):
+        self.make_overdue(14)
         pause.update_service_pauses()
 
         self.assertTrue(pause.is_service_paused(TEST_CUSTOMER))
         self.assertEqual(self.comments(PAUSE_COMMENT) - self.before[PAUSE_COMMENT], 1)
 
-    def test_a_customer_under_thirty_days_is_left_alone(self):
-        self.make_overdue(29)
+    def test_a_customer_under_fourteen_days_is_left_alone(self):
+        self.make_overdue(13)
         pause.update_service_pauses()
 
         self.assertFalse(pause.is_service_paused(TEST_CUSTOMER))
 
     def test_a_second_run_changes_nothing(self):
-        self.make_overdue(40)
+        self.make_overdue(20)
         pause.update_service_pauses()
         pause.update_service_pauses()
 
         self.assertEqual(self.comments(PAUSE_COMMENT) - self.before[PAUSE_COMMENT], 1)
 
     def test_paying_resumes_the_service(self):
-        self.make_overdue(30)
+        self.make_overdue(14)
         pause.update_service_pauses()
         frappe.db.set_value(
             "Sales Invoice", self.invoice, {"outstanding_amount": 0, "status": "Paid"}
@@ -78,7 +78,7 @@ class TestServicePause(ReminderTestCase):
         )
 
     def test_the_days_are_a_setting_and_zero_never_pauses(self):
-        self.make_overdue(30)
+        self.make_overdue(14)
         self.set_setting("service_pause_days", 45)
         pause.update_service_pauses()
         self.assertFalse(pause.is_service_paused(TEST_CUSTOMER))
@@ -95,7 +95,7 @@ class TestServicePause(ReminderTestCase):
             "Customer Notification Setting",
             {"customer": TEST_CUSTOMER},
         )
-        self.make_overdue(30)
+        self.make_overdue(14)
         pause.update_service_pauses()
 
         self.assertTrue(pause.is_service_paused(TEST_CUSTOMER))
@@ -103,7 +103,7 @@ class TestServicePause(ReminderTestCase):
     def test_the_daily_job_updates_the_pauses(self):
         from frappe_paystack.utils.payment_reminders import send_payment_reminders
 
-        self.make_overdue(30)
+        self.make_overdue(14)
         # Only the pause is under test: the site's other overdue invoices must not be reminded.
         with patch("frappe_paystack.utils.payment_reminders.remind_with_savepoint"):
             send_payment_reminders()
