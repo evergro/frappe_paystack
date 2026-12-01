@@ -310,19 +310,56 @@ def send_reminder(
     )
 
 
+def close_earlier_links(invoice: str, new_dunning: str) -> list[str]:
+    """Delete the unpaid pay links of the invoice's earlier reminders, so only the newest link works."""
+    from frappe_paystack.utils.stale_links import delete_unpaid_logs
+
+    earlier = [
+        name
+        for name in frappe.get_all(
+            "Overdue Payment",
+            filters={"sales_invoice": invoice, "docstatus": 1},
+            pluck="parent",
+        )
+        if name != new_dunning
+    ]
+    if not earlier:
+        return []
+    logs = frappe.get_all(
+        PAYMENT_LOG,
+        filters={
+            "linked_doctype": DUNNING,
+            "linked_docname": ["in", earlier],
+            "status": "Pending",
+            "payment_entry": ["is", "not set"],
+        },
+        fields=[
+            "name",
+            "company",
+            "payment_reference",
+            "payment_request",
+            "amount_paid",
+        ],
+    )
+    # Never a log holding money: delete_unpaid_logs keeps one Paystack has a payment for.
+    return delete_unpaid_logs([log for log in logs if not flt(log.amount_paid)])
+
+
 def remind_invoice(invoice: str, settings: Any) -> str | None:
     """Raise and email the invoice's next reminder and return its Dunning, or None when none goes out."""
     doc = frappe.get_doc(SALES_INVOICE, invoice)
     level = get_next_level(doc, settings)
     if not level or not is_reminder_wanted(doc):
         return None
-    # A customer who switched reminders off, or has no address, gets no Dunning and so no late fee.
     recipient = customer_email(doc)
-    if not recipient or not is_email_allowed(doc.customer, INVOICES):
+    if not recipient:
         return None
 
     dunning = create_dunning(doc, level, settings)
-    send_reminder(doc, dunning, level, settings, recipient)
+    close_earlier_links(doc.name, dunning.name)
+    # A customer who switched reminders off still owes the late fee, so the Dunning is raised and not emailed.
+    if is_email_allowed(doc.customer, INVOICES):
+        send_reminder(doc, dunning, level, settings, recipient)
     return dunning.name
 
 
