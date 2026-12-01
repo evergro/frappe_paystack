@@ -135,6 +135,81 @@ frappe_paystack/
 │   ├── run-quality-job.sh
 │   ├── run-security-job.sh
 │   └── run-server-job.sh
+├── docs/
+│   ├── guides/
+│   │   ├── auto-charge-on-the-due-date.md
+│   │   ├── clean-up-unpaid-payment-links.md
+│   │   ├── customer-emails-and-the-payment-message.md
+│   │   ├── find-lost-payments-with-reconciliation.md
+│   │   ├── pay-from-the-portal.md
+│   │   ├── payment-reminders-and-service-pause.md
+│   │   ├── read-the-paystack-dashboard.md
+│   │   ├── saved-cards-and-recurring-consent.md
+│   │   ├── subscription-status-after-payment.md
+│   │   └── take-a-payment.md
+│   ├── images/
+│   │   └── guides/
+│   │       ├── checkout-consent-light.webp
+│   │       ├── checkout-link-stopped-light.webp
+│   │       ├── checkout-page-light.webp
+│   │       ├── checkout-page-mobile-light.webp
+│   │       ├── checkout-saved-card-light.webp
+│   │       ├── customer-service-paused-dark.webp
+│   │       ├── customer-service-paused-light.webp
+│   │       ├── dialog-charge-saved-card-dark.webp
+│   │       ├── dialog-charge-saved-card-light.webp
+│   │       ├── dialog-partial-payment-dark.webp
+│   │       ├── dialog-partial-payment-light.webp
+│   │       ├── dialog-pay-now-dark.webp
+│   │       ├── dialog-pay-now-light.webp
+│   │       ├── dunning-form-dark.webp
+│   │       ├── dunning-form-light.webp
+│   │       ├── dunning-list-dark.webp
+│   │       ├── dunning-list-light.webp
+│   │       ├── email-card-notice-light.webp
+│   │       ├── email-payment-link-light.webp
+│   │       ├── email-receipt-light.webp
+│   │       ├── email-reminder-light.webp
+│   │       ├── gateway-auto-charge-dark.webp
+│   │       ├── gateway-auto-charge-light.webp
+│   │       ├── gateway-customer-emails-dark.webp
+│   │       ├── gateway-customer-emails-light.webp
+│   │       ├── gateway-payment-reminders-dark.webp
+│   │       ├── gateway-payment-reminders-light.webp
+│   │       ├── invoice-after-bank-transfer-dark.webp
+│   │       ├── invoice-after-bank-transfer-light.webp
+│   │       ├── invoice-before-bank-transfer-dark.webp
+│   │       ├── invoice-before-bank-transfer-light.webp
+│   │       ├── invoice-paystack-menu-dark.webp
+│   │       ├── invoice-paystack-menu-light.webp
+│   │       ├── notification-payment-received-dark.webp
+│   │       ├── notification-payment-received-light.webp
+│   │       ├── payment-gateway-account-dark.webp
+│   │       ├── payment-gateway-account-light.webp
+│   │       ├── payment-log-completed-dark.webp
+│   │       ├── payment-log-completed-light.webp
+│   │       ├── payment-log-list-dark.webp
+│   │       ├── payment-log-list-light.webp
+│   │       ├── payment-log-needs-attention-dark.webp
+│   │       ├── payment-log-needs-attention-light.webp
+│   │       ├── payment-request-form-dark.webp
+│   │       ├── payment-request-form-light.webp
+│   │       ├── paystack-dashboard-dark.webp
+│   │       ├── paystack-dashboard-light.webp
+│   │       ├── portal-checkout-desktop-light.webp
+│   │       ├── portal-checkout-mobile-light.webp
+│   │       ├── portal-payments-light.webp
+│   │       ├── reconciliation-log-mismatch-dark.webp
+│   │       ├── reconciliation-log-mismatch-light.webp
+│   │       ├── reconciliation-page-dark.webp
+│   │       ├── reconciliation-page-light.webp
+│   │       ├── saved-card-form-dark.webp
+│   │       ├── saved-card-form-light.webp
+│   │       ├── subscription-status-comment-dark.webp
+│   │       ├── subscription-status-comment-light.webp
+│   │       ├── subscription-unpaid-dark.webp
+│   │       └── subscription-unpaid-light.webp
+│   └── index.md
 ├── frappe_paystack/
 │   ├── change_log/
 │   │   └── v15/

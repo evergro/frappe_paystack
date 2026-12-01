@@ -6,13 +6,13 @@ This file tells you how to write the docs for this app. Agents: read it before y
 
 | File | Kind | What goes in it |
 | :--- | :--- | :--- |
-| `README.md` | Guide and reference | The user guide: install, configure, every way to take payment, what happens after, refunds, payouts, reports, security, development, troubleshooting. It came from upstream and is the docs today |
+| `README.md` | Reference | Install, configure, every way to take payment, what happens after, refunds, payouts, reports, security, development, troubleshooting. It came from upstream. It links to the guides |
 | `ARCHITECTURE.md` | Concept | How the app is built, for a developer |
 | `specs/` | Plans | One feature each. Not user docs |
 | `frappe_paystack/change_log/` | Reference | One line per change a user sees |
-| `docs/` | | Not created yet. When a `README.md` section outgrows a screen, move it to `docs/<folder>/<page>.md` with the folders below and link it from `README.md` |
+| `docs/` | Guides | `docs/index.md` lists them. `docs/guides/` has one task each: what it is for, where to find it in Desk, the steps, what the customer sees, what can go wrong. When a `README.md` section outgrows a screen, move it to `docs/<folder>/<page>.md` with the folders below and link it from `README.md` |
 
-When `docs/` is created, use the same folders as our other apps: `docs/introduction/` (concepts), `docs/guides/` (one task each), `docs/development/`, `docs/reference/` (API, doctypes, settings) and `docs/images/<folder>/`.
+`docs/` uses the same folders as our other apps: `docs/introduction/` (concepts), `docs/guides/` (one task each), `docs/development/`, `docs/reference/` (API, doctypes, settings) and `docs/images/<folder>/`.
 
 ## Who reads the docs
 
@@ -35,7 +35,7 @@ Two readers. Evergro staff who take payments, refund and check the books. A new 
 
 ## Screenshots
 
-- Screenshots live in `img/` today. New ones: `img/<screen>-light.webp` and `img/<screen>-dark.webp`, taken with the `agent-browser` skill at 1280 px wide. The checkout page is also taken at 390 px.
+- The older screenshots live in `img/`. New ones go in `docs/images/guides/` as `<screen>-light.webp` and `<screen>-dark.webp`, taken with the `agent-browser` skill at 1280 px wide. The checkout page is also taken at 390 px.
 - Use demo data and Test Mode. Never show a real customer, a live key, a full card number or an authorization code.
 - Embed with `<picture>` and real `alt` text that says what the image shows.
 - Open each image before you commit.
