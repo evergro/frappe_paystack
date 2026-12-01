@@ -9,6 +9,7 @@ required_apps = ["erpnext", "payments"]
 
 
 after_install = "frappe_paystack.setup.after_install"
+after_migrate = "frappe_paystack.setup.after_migrate"
 
 
 # Raises the ERPNext baseline for a test session.
