@@ -11,6 +11,7 @@ from payments.utils import get_payment_gateway_controller
 
 import frappe_paystack
 from frappe_paystack.config.desktop import get_data
+from frappe_paystack.dashboard_widgets import MANAGEMENT_CARDS, MANAGEMENT_CHARTS
 from frappe_paystack.setup import (
     DASHBOARD_CHART,
     DASHBOARD_CHARTS,
@@ -446,8 +447,8 @@ class TestDashboardWidgets(PaystackTestCase):
         named = {row["number_card_name"] for row in self.workspace()["number_cards"]}
         named |= {row["chart_name"] for row in self.workspace()["charts"]}
 
-        defined = {card["name"] for card in NUMBER_CARDS}
-        defined |= {chart["chart_name"] for chart in DASHBOARD_CHARTS}
+        defined = {card["name"] for card in NUMBER_CARDS + MANAGEMENT_CARDS}
+        defined |= {chart["chart_name"] for chart in DASHBOARD_CHARTS + MANAGEMENT_CHARTS}
 
         self.assertEqual(defined, named)
 
