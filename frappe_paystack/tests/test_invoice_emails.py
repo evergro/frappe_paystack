@@ -42,6 +42,7 @@ EMAIL_TEMPLATES = (
     "invoice_layout",
     "invoice_card_notice",
     "invoice_plain",
+    "payment_reminder",
 )
 
 

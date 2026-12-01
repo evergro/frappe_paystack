@@ -2,7 +2,7 @@
    EVERGRO - INVOICE EMAIL LAYOUT
    The chrome the card notice and the plain invoice share, in the same look as
    payment_request_message.html. Context: doc (the Sales Invoice) and whatever
-   the child template needs. Child templates fill: intro, notice, terms.
+   the child template needs. Child templates fill: title (optional), intro, notice, terms.
    ===================================================================== #}
 
 {% set amount_due = payable_amount if payable_amount is defined else doc.outstanding_amount %}
@@ -40,7 +40,7 @@
             <!-- TITLE + INTRO -->
             <tr>
               <td style="padding: 35px 40px 20px 40px; text-align: left;">
-                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">Invoice &#128196;</h1>
+                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">{% block title %}Invoice &#128196;{% endblock %}</h1>
                 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Dear {{ doc.customer_name }},</p>
                 {% block intro %}{% endblock %}
               </td>
