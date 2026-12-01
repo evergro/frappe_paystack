@@ -21,7 +21,11 @@ from frappe.utils import (
     nowdate,
 )
 
+from frappe_paystack.api import make_payment_link
 from frappe_paystack.utils import log_error_for
+from frappe_paystack.utils.customer_emails import customer_email
+from frappe_paystack.utils.customer_kind import is_commercial
+from frappe_paystack.utils.notification_settings import INVOICES, is_email_allowed
 from frappe_paystack.utils.overdue_collection import (
     LINK_IN_USE_MINUTES,
     SETTLED_LOG_STATUSES,
@@ -44,6 +48,12 @@ LEVEL_DAY_FIELDS = (
     "third_reminder_days",
 )
 FEE_LEVEL = len(LEVEL_DAY_FIELDS)
+TEMPLATE = "frappe_paystack/templates/emails/payment_reminder.html"
+SUBJECTS = {
+    1: "Reminder: invoice {0} is overdue | {1}",
+    2: "Second reminder: invoice {0} is overdue | {1}",
+    3: "Final reminder: invoice {0} is overdue and a late fee applies | {1}",
+}
 SETTING_FIELDS = (*LEVEL_DAY_FIELDS, "late_fee_percent", "service_pause_days")
 
 
@@ -257,13 +267,63 @@ def is_reminder_wanted(doc: Any) -> bool:
     )
 
 
+def get_pay_url(doc: Any, dunning: Any) -> str | None:
+    """Return the checkout link for the Dunning, or None for a customer who pays by EFT."""
+    if is_commercial(doc.customer, doc.company):
+        return None
+    return make_payment_link(dunning)
+
+
+def render_reminder(
+    doc: Any, dunning: Any, level: int, settings: Any, pay_url: str | None
+) -> str:
+    """Render the reminder for the invoice at this level."""
+    context = {
+        "doc": doc,
+        "level": level,
+        "overdue_days": date_diff(nowdate(), doc.due_date),
+        "fee": flt(dunning.dunning_fee),
+        "fee_percent": f"{flt(settings.late_fee_percent):g}",
+        "fee_days": settings.get(LEVEL_DAY_FIELDS[FEE_LEVEL - 1]),
+        "pause_days": settings.service_pause_days,
+        "payable_amount": flt(dunning.grand_total),
+        "pay_url": pay_url,
+    }
+    return frappe.render_template(
+        TEMPLATE, context
+    )  # nosemgrep - constant template path
+
+
+def send_reminder(
+    doc: Any, dunning: Any, level: int, settings: Any, recipient: str
+) -> None:
+    """Email the reminder with the invoice PDF."""
+    frappe.sendmail(
+        recipients=recipient,
+        subject=_(SUBJECTS[level]).format(doc.name, doc.company),
+        message=render_reminder(
+            doc, dunning, level, settings, get_pay_url(doc, dunning)
+        ),
+        attachments=[frappe.attach_print(doc.doctype, doc.name, file_name=doc.name)],
+        reference_doctype=DUNNING,
+        reference_name=dunning.name,
+    )
+
+
 def remind_invoice(invoice: str, settings: Any) -> str | None:
-    """Raise the invoice's next reminder and return its Dunning, or None when none is due."""
+    """Raise and email the invoice's next reminder and return its Dunning, or None when none goes out."""
     doc = frappe.get_doc(SALES_INVOICE, invoice)
     level = get_next_level(doc, settings)
     if not level or not is_reminder_wanted(doc):
         return None
-    return create_dunning(doc, level, settings).name
+    # A customer who switched reminders off, or has no address, gets no Dunning and so no late fee.
+    recipient = customer_email(doc)
+    if not recipient or not is_email_allowed(doc.customer, INVOICES):
+        return None
+
+    dunning = create_dunning(doc, level, settings)
+    send_reminder(doc, dunning, level, settings, recipient)
+    return dunning.name
 
 
 def send_payment_reminders() -> None:

@@ -1,18 +1,26 @@
 """Payment reminders: a Dunning at 3, 7 and 14 days, a late fee on the third (spec 008)."""
 
+import re
 from unittest.mock import patch
 
 import frappe
 from frappe.utils import add_days, flt, today
+from portal.services.notifications import save_settings
 
 from frappe_paystack.api import get_payable_amount, log_pending_payment
-from frappe_paystack.tests.factories import TEST_COMPANY, PaymentLogFactory, cleanup_doc
+from frappe_paystack.tests.factories import (
+    TEST_COMPANY,
+    TEST_CUSTOMER,
+    PaymentLogFactory,
+    cleanup_doc,
+)
 from frappe_paystack.tests.test_invoice_emails import InvoiceEmailTestCase
 from frappe_paystack.utils import payment_reminders as reminders
 
 INVOICE_AMOUNT = 1000.0
 MAIL = "frappe_paystack.utils.payment_reminders.frappe.sendmail"
 ATTACH_PRINT = "frappe_paystack.utils.payment_reminders.frappe.attach_print"
+PDF = {"fname": "invoice.pdf", "fcontent": b"%PDF"}
 
 
 class ReminderTestCase(InvoiceEmailTestCase):
@@ -27,6 +35,20 @@ class ReminderTestCase(InvoiceEmailTestCase):
         self.addCleanup(patcher.stop)
         frappe.db.delete("Paystack Payment Log", {"linked_docname": self.invoice})
         self.make_overdue(0)
+        # The test site has no gateway secret, which a checkout link needs.
+        keys = patch(
+            "frappe_paystack.api.resolve_paystack_settings",
+            return_value={"secret_key": "test"},
+        )
+        keys.start()
+        self.addCleanup(keys.stop)
+        for target in (MAIL, ATTACH_PRINT):
+            patcher = patch(
+                target, return_value=PDF if target == ATTACH_PRINT else None
+            )
+            mock = patcher.start()
+            self.addCleanup(patcher.stop)
+            setattr(self, "attach_print" if target == ATTACH_PRINT else "mail", mock)
 
     def make_overdue(self, days: int) -> None:
         due = add_days(today(), -days)
@@ -282,3 +304,124 @@ class TestChargeFirst(ReminderTestCase):
             values["customer_authorization"] = card
         frappe.db.set_value("Paystack Payment Log", log, values)
         return log
+
+
+class TestReminderEmail(ReminderTestCase):
+    def send_level(self, level: int) -> dict:
+        """Run the reminders up to a level and return what the last one sent."""
+        for days in (3, 7, 14)[:level]:
+            self.make_overdue(days)
+            self.assertIsNotNone(self.remind())
+            self.age_reminders()
+        return self.mail.call_args.kwargs
+
+    def text_of(self, kwargs: dict) -> str:
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", kwargs["message"]))
+        return re.sub(r" ([,.])", r"\1", text)
+
+    def test_a_link_customer_gets_the_pay_link_and_the_invoice_pdf(self):
+        kwargs = self.send_level(1)
+
+        self.assertIn("/paystack-checkout/", kwargs["message"])
+        self.assertIn("PAY NOW", kwargs["message"])
+        self.assertEqual(kwargs["attachments"], [PDF])
+        self.assertEqual(kwargs["reference_doctype"], "Dunning")
+        self.assertIn(self.invoice, kwargs["subject"])
+        self.assertIn("Reminder", kwargs["subject"])
+
+    def test_the_pay_link_bills_the_dunning_total(self):
+        kwargs = self.send_level(3)
+        reference = re.search(r"/paystack-checkout/([^\"]+)", kwargs["message"]).group(
+            1
+        )
+        self.addCleanup(frappe.db.delete, "Paystack Payment Log", {"name": reference})
+
+        self.assertEqual(
+            frappe.db.get_value("Paystack Payment Log", reference, "linked_doctype"),
+            "Dunning",
+        )
+        self.assertEqual(
+            frappe.db.get_value("Paystack Payment Log", reference, "amount"), 1100
+        )
+
+    def test_each_level_has_its_own_subject_and_words(self):
+        subjects = []
+        for level in (1, 2, 3):
+            kwargs = self.send_level(1) if level == 1 else self.next_level(level)
+            subjects.append(kwargs["subject"])
+        self.assertEqual(len(set(subjects)), 3)
+        self.assertIn("late fee applies", subjects[2])
+
+    def next_level(self, level: int) -> dict:
+        self.make_overdue((3, 7, 14)[level - 1])
+        self.assertIsNotNone(self.remind())
+        self.age_reminders()
+        return self.mail.call_args.kwargs
+
+    def test_the_third_reminder_shows_the_fee_and_the_total(self):
+        text = self.text_of(self.send_level(3))
+
+        self.assertIn("Late fee (10%): R100.00", text)
+        self.assertIn("Total to pay: R1,100.00", text)
+
+    def test_the_first_reminder_shows_no_fee(self):
+        self.assertNotIn("Late fee (", self.text_of(self.send_level(1)))
+
+    def test_a_commercial_customer_gets_eft_wording_and_no_link(self):
+        self.make_commercial()
+        kwargs = self.send_level(3)
+        text = self.text_of(kwargs)
+
+        self.assertNotIn("paystack-checkout", kwargs["message"])
+        self.assertNotIn("PAY NOW", kwargs["message"])
+        self.assertIn(
+            f"use your invoice number, {self.invoice}, as the payment reference", text
+        )
+        self.assertIn("Total to pay: R1,100.00", text)
+        self.assertEqual(kwargs["attachments"], [PDF])
+        self.assertFalse(
+            frappe.db.exists("Paystack Payment Log", {"linked_doctype": "Dunning"})
+        )
+
+    def test_the_terms_say_the_late_fee_and_the_pause(self):
+        text = self.text_of(self.send_level(1))
+
+        self.assertIn(
+            "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue.",
+            text,
+        )
+
+    def test_a_customer_who_switched_reminders_off_gets_no_email_and_no_dunning(self):
+        save_settings(TEST_CUSTOMER, "email", {"invoices": False})
+        self.addCleanup(
+            frappe.db.delete,
+            "Customer Notification Setting",
+            {"customer": TEST_CUSTOMER},
+        )
+        self.make_overdue(14)
+
+        self.assertIsNone(self.remind())
+        self.assertEqual(reminders.get_reminders_sent(self.invoice), [])
+        self.mail.assert_not_called()
+
+    def test_without_an_email_address_there_is_no_dunning(self):
+        frappe.db.set_value("Customer", TEST_CUSTOMER, "email_id", None)
+        frappe.db.set_value("Sales Invoice", self.invoice, "contact_email", None)
+        self.make_overdue(3)
+
+        self.assertIsNone(self.remind())
+        self.assertEqual(reminders.get_reminders_sent(self.invoice), [])
+
+    def test_a_failed_send_leaves_no_dunning_and_the_run_carries_on(self):
+        self.mail.side_effect = Exception("mail server down")
+        self.make_overdue(3)
+
+        reminders.remind_with_savepoint(self.invoice, self.settings())
+
+        self.assertEqual(reminders.get_reminders_sent(self.invoice), [])
+        self.assertTrue(
+            frappe.db.exists(
+                "Error Log",
+                {"reference_doctype": "Sales Invoice", "reference_name": self.invoice},
+            )
+        )
