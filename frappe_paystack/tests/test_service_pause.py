@@ -104,9 +104,8 @@ class TestServicePause(ReminderTestCase):
         from frappe_paystack.utils.payment_reminders import send_payment_reminders
 
         self.make_overdue(30)
-        with patch.object(
-            pause, "get_reminder_companies", return_value=["_Test Company"]
-        ):
+        # Only the pause is under test: the site's other overdue invoices must not be reminded.
+        with patch("frappe_paystack.utils.payment_reminders.remind_with_savepoint"):
             send_payment_reminders()
 
         self.assertTrue(pause.is_service_paused(TEST_CUSTOMER))

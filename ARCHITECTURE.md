@@ -59,6 +59,7 @@ Payouts: `settlement.success` records a **Paystack Settlement** and one Journal 
 | Payment Request | `utils/payment_request.py` | Links backed by ERPNext's Payment Request |
 | Customer emails | `utils/customer_emails.py`, `utils/invoice_emails.py`, `utils/customer_kind.py` | Which email a submitted invoice gets (`get_email_kind`): the Payment Request link, the card notice, or the plain invoice for Commercial Customer Groups (specs 001 and 006) |
 | Subscriptions | `utils/subscription.py`, `utils/authorization_consent.py` | `collectable_invoices`, `collect_subscription_payments` (daily at `COLLECTION_HOUR`, 12:00 site time), recurring consent on the saved card and its backfill |
+| Payment reminders | `utils/payment_reminders.py`, `utils/service_pause.py` | A Dunning at 3, 7 and 14 days overdue with the late fee on the third, the reminder email, and the Service Paused Customer tag (spec 008). Run at the end of the noon collection |
 | Reconciliation | `utils/reconciliation.py` (`ReconciliationEngine`), `utils/reconciliation_api.py`, `utils/scheduled_jobs.py` | Compares logs with Paystack, writes **Paystack Reconciliation Log** |
 | Payouts | `utils/settlement.py` | Settlements, the Journal Entry, the hourly retry |
 | Sweeps | `utils/sweep.py` | Shared reporting for the retry jobs |
@@ -81,7 +82,7 @@ Payouts: `settlement.success` records a **Paystack Settlement** and one Journal 
 
 ### Standard doctypes used
 
-`Payment Gateway`, `Payment Gateway Account` (payments), `Payment Request`, `Payment Entry`, `Journal Entry`, `Sales Invoice`, `Sales Order`, `POS Invoice`, `Dunning`, `Subscription`, `Mode of Payment`, `Notification`, `Integration Request`, `Error Log`.
+`Payment Gateway`, `Payment Gateway Account` (payments), `Payment Request`, `Payment Entry`, `Journal Entry`, `Sales Invoice`, `Sales Order`, `POS Invoice`, `Dunning`, `Tag` (Service Paused), `Subscription`, `Mode of Payment`, `Notification`, `Integration Request`, `Error Log`.
 
 ## Scheduled jobs
 
@@ -89,7 +90,7 @@ Payouts: `settlement.success` records a **Paystack Settlement** and one Journal 
 | :--- | :--- |
 | Every 10 minutes | `paystack_payment_log.retry_stuck_settlements` |
 | Hourly (long) | `utils.settlement.retry_unposted_settlements` |
-| Daily at 12:00 site time | `utils.subscription.collect_subscription_payments` |
+| Daily at 12:00 site time | `utils.subscription.collect_subscription_payments`, which ends by calling `utils.payment_reminders.send_payment_reminders` |
 | Daily (long) | `utils.scheduled_jobs.run_daily_reconciliation`, `utils.stale_links.remove_all_unpaid_links` |
 
 ## Security
@@ -136,6 +137,7 @@ frappe_paystack/
 ├── frappe_paystack/
 │   ├── change_log/
 │   │   └── v15/
+│   │       ├── v15_10_0.md
 │   │       ├── v15_5_0.md
 │   │       ├── v15_6_0.md
 │   │       ├── v15_7_0.md
@@ -218,6 +220,7 @@ frappe_paystack/
 │   │   │   ├── invoice_layout.html
 │   │   │   ├── invoice_plain.html
 │   │   │   ├── payment_received.html
+│   │   │   ├── payment_reminder.html
 │   │   │   ├── payment_request_message.html
 │   │   │   └── pos_payment_link.html
 │   │   └── __init__.py
@@ -250,6 +253,7 @@ frappe_paystack/
 │   │   ├── test_payment_entry.py
 │   │   ├── test_payment_gateway.py
 │   │   ├── test_payment_log.py
+│   │   ├── test_payment_reminders.py
 │   │   ├── test_portal_state.py
 │   │   ├── test_pos.py
 │   │   ├── test_printing.py
@@ -257,6 +261,7 @@ frappe_paystack/
 │   │   ├── test_refund.py
 │   │   ├── test_reports.py
 │   │   ├── test_saved_cards.py
+│   │   ├── test_service_pause.py
 │   │   ├── test_settlement.py
 │   │   ├── test_settlement_backoff.py
 │   │   ├── test_setup.py
@@ -280,6 +285,7 @@ frappe_paystack/
 │   │   ├── notification_settings.py
 │   │   ├── overdue_collection.py
 │   │   ├── payer_details.py
+│   │   ├── payment_reminders.py
 │   │   ├── payment_request.py
 │   │   ├── portal.py
 │   │   ├── pos_payment.py
@@ -288,6 +294,7 @@ frappe_paystack/
 │   │   ├── reconciliation.py
 │   │   ├── reconciliation_api.py
 │   │   ├── scheduled_jobs.py
+│   │   ├── service_pause.py
 │   │   ├── settlement.py
 │   │   ├── stale_links.py
 │   │   ├── subscription.py
@@ -351,7 +358,8 @@ frappe_paystack/
 │   ├── 004-reconciliation-books-lost-payments.md
 │   ├── 005-charge-on-due-date.md
 │   ├── 006-consent-and-invoice-emails.md
-│   └── 007-charge-overdue-with-consent.md
+│   ├── 007-charge-overdue-with-consent.md
+│   └── 008-payment-reminders.md
 ├── .coveragerc
 ├── .dockerignore
 ├── .flake8
