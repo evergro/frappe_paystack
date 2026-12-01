@@ -61,4 +61,4 @@
             </tr>
 {% endblock %}
 
-{% block terms %}{% if pay_url %}Payment is due by the date specified.{% else %}Payment is due by the date specified via EFT &ndash; please use your invoice number as reference.{% endif %} A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue.{% endblock %}
+{% block terms %}{% if pay_url %}Payment is due by the date specified.{% else %}Payment is due by the date specified via EFT &ndash; please use your invoice number as reference.{% endif %} A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue.{% endblock %}

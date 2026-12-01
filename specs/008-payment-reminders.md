@@ -11,7 +11,7 @@ Nothing chases an unpaid invoice. There is no Dunning Type and no overdue notifi
 - An invoice that stays unpaid gets three reminders, 3, 7 and 14 days after its due date. Each is an ERPNext **Dunning**, emailed with the invoice PDF.
 - The third reminder adds a late fee of 10% of what is outstanding. The fee is on the reminder and is collected with it.
 - A customer whose consented card is auto-charged is charged, not reminded. If the charge fails, the reminders start.
-- A customer 30 days overdue is marked **Service Paused** where staff (and later the crew app) can see it. The mark is removed when the invoices are paid.
+- A customer 14 days overdue is marked **Service Paused** where staff (and later the crew app) can see it. The mark is removed when the invoices are paid.
 
 ## Decisions
 
@@ -29,7 +29,7 @@ Nothing chases an unpaid invoice. There is no Dunning Type and no overdue notifi
 | Notification switch | Customers who turned off **Payment receipts and reminders** (kind `invoices`, `utils/notification_settings.py`) get the Dunning raised and submitted, with the fee on the third, but no email and no pay link | Owner, 2026-12-01 (answer 2): the fee applies anyway. The invoice email and the portal still show what is owed |
 | Older reminder links | A new reminder deletes the unpaid Payment Logs of the invoice's earlier Dunnings (`close_earlier_links`, using `stale_links.delete_unpaid_logs`). A log holding money, or one Paystack has a payment for, is kept. A Dunning link has no Payment Request to cancel | Owner, 2026-12-01 (answer 1): only the newest link works, so the fee cannot be skipped. The invoice's own submit-time link is not touched |
 | Email | `templates/emails/payment_reminder.html`, same layout and gradients as the other invoice emails (spec 17c), sent from `utils/payment_reminders.py` with the invoice PDF. The subject says the level. A customer with no email address gets no reminder and no Dunning | One layout. Nothing is recorded as sent that was not |
-| Terms | The three invoice emails and the payment message say "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue." | Owner wording. The text is in the templates, so changing a setting means changing the text |
+| Terms | The three invoice emails and the payment message say "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue." | Owner wording. The text is in the templates, so changing a setting means changing the text |
 | Service pause | The Customer gets the standard tag **Service Paused** (Frappe Tags, shown in the Customer list sidebar and filterable) and a comment, when it has a submitted invoice overdue by the pause days. `is_service_paused(customer)` in `utils/service_pause.py` answers for code. The tag is removed, with a comment, when no such invoice is left | Smallest standard option: no custom field, no doctype. Pausing is about the customer, not one subscription. Reminders do not need to be on for it to work, but the switch is the same one |
 | Job | `send_payment_reminders` is called at the end of `collect_subscription_payments` (12:00 site time), after the subscription and overdue charges, not as a second cron entry | Two cron entries run as separate jobs in no fixed order. One call after the charges means a card declined at noon is reminded about at noon |
 
@@ -49,7 +49,7 @@ Build: the template, the send, the notification switch, EFT wording for Commerci
 
 ### Phase 3: service pause
 
-Build: `utils/service_pause.py`. Check automatically: a customer 30 days overdue is tagged and gets a comment, a second run changes nothing, paying clears the tag, 0 days switches it off, a customer under 30 days is left alone. Check by hand: the tag shows in the Customer list filter on `evergro.local`.
+Build: `utils/service_pause.py`. Check automatically: a customer 14 days overdue is tagged and gets a comment, a second run changes nothing, paying clears the tag, 0 days switches it off, a customer under 30 days is left alone. Check by hand: the tag shows in the Customer list filter on `evergro.local`.
 
 ### Phase 4: schedule, docs, rendered emails
 
@@ -80,7 +80,7 @@ Build: the call from the noon collection, README, ARCHITECTURE, change log, rend
 - 2026-12-01: Phase 2 done: `templates/emails/payment_reminder.html` (extends `invoice_layout.html`, which gained a `title` block), `render_reminder`, `send_reminder`, the notification switch and the terms text in the four templates. Changes from the plan: the reminder is sent inside the same savepoint as the Dunning, so a mail failure leaves no Dunning. 10 more tests. The test site has no gateway secret, so the tests patch the settings lookup the checkout link needs.
 - 2026-12-01: Phase 3 done: `utils/service_pause.py` (tag `Service Paused` through Frappe's `add_tag` and `remove_tag`). 8 tests in `test_service_pause.py`.
 - 2026-12-01: Phase 4 done. Changes from the plan: no new cron entry (see the Job decision). `test-paystack.local`: `test_payment_reminders` 32, `test_service_pause` 8, `test_invoice_emails` 34 and `test_customer_emails` 27 pass. By hand on `evergro.local` (mail mocked, then rolled back): `remind_invoice` on `ACC-SINV-2026-00215` (R800, 22 days overdue) raised Dunning `DUNN-12-26-00001`, level 1, Unresolved, total R800.00, and its email had the pay link.
-- Production after deploy (owner): (1) the deploy migrates the new fields. Reminders are **off**: tick **Send Payment Reminders** on the enabled Paystack Gateway Setting only after step 2. (2) Staff list the old balances in Accounts Receivable and settle them **before** ticking **Send Payment Reminders**: customers with an invoice overdue by 30 days or more (any age) are tagged **Service Paused** at the next noon, and invoices 3 to 60 days overdue get a reminder each day, one level a day. (3) Check the Company's **Default Income Account** (the late fee is booked there). (4) Production's Payment Gateway Account message and the Notification **Payment Received - Thank You** are not overwritten: paste the new terms sentence ("Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue.") into the message by hand. (5) Nothing else: the job rides the 12:00 collection.
+- Production after deploy (owner): (1) the deploy migrates the new fields. Reminders are **off**: tick **Send Payment Reminders** on the enabled Paystack Gateway Setting only after step 2. (2) Staff list the old balances in Accounts Receivable and settle them **before** ticking **Send Payment Reminders**: customers with an invoice overdue by 30 days or more (any age) are tagged **Service Paused** at the next noon, and invoices 3 to 60 days overdue get a reminder each day, one level a day. (3) Check the Company's **Default Income Account** (the late fee is booked there). (4) Production's Payment Gateway Account message and the Notification **Payment Received - Thank You** are not overwritten: paste the new terms sentence ("Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue.") into the message by hand. (5) Nothing else: the job rides the 12:00 collection.
 
 ### Rendered emails
 
@@ -114,7 +114,7 @@ Secure online payment. If you have already paid, please ignore this email.
 Questions About Your Invoice?
 WhatsApp: 082 925 4447 [https://wa.me/27829254447]
 Email: hello@landscapers.evergro.co.za [mailto:hello@landscapers.evergro.co.za]
-Terms & Conditions: Payment is due by the date specified. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue.
+Terms & Conditions: Payment is due by the date specified. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue.
 Thank you for your continued trust in Evergro Landscapers. We appreciate your business! 🌱
 ```
 
@@ -127,7 +127,7 @@ Your invoice below is now 7 days overdue. Please pay it as soon as you can. A 10
 **Email 3, third reminder (14 days overdue, pay link). Subject: `Final reminder: invoice ACC-SINV-2026-00213 is overdue and a late fee applies | Evergro`.** Same layout, with this introduction, the fee box before the payment block, and the total in the summary and the checkout line:
 
 ```
-Your invoice below is now 14 days overdue, so a late fee of 10% has been added. Please pay today. Our service pauses when an invoice is 30 days overdue.
+Your invoice below is now 14 days overdue, so a late fee of 10% has been added. Please pay today. Our service pauses when an invoice is 14 days overdue.
 Amount Due: R680.90
 Late fee (10%): R61.90
 Total to pay: R680.90
@@ -142,7 +142,7 @@ PAY NOW [https://erp.landscapers.evergro.co.za/paystack-checkout/EXAMPLE]
 🏦 Pay by EFT
 Please pay R680.90 by EFT and use your invoice number, ACC-SINV-2026-00213, as the payment reference.
 If you have already paid, please ignore this email.
-Terms & Conditions: Payment is due by the date specified via EFT – please use your invoice number as reference. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue.
+Terms & Conditions: Payment is due by the date specified via EFT – please use your invoice number as reference. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue.
 ```
 - 2026-12-01: Owner answers applied on `fix/008-owner-answers`. (1) `close_earlier_links` in `utils/payment_reminders.py` deletes the unpaid Payment Logs of earlier reminders when a new one is raised; 3 tests (deleted, kept when Paystack holds a payment, never a log with `amount_paid`). (2) A customer who switched reminders off gets the Dunning and the fee but no email; the test now checks level 3 with fee 100 and no mail. (3) Production step 2 reworded above. (4) See below. 35 tests in `test_payment_reminders` pass.
 

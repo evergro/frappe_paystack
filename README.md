@@ -21,7 +21,7 @@ the POS screen and the invoice print format.
 - Collect at the POS by emailed link or on the Phone channel.
 - Bill a card the customer has already paid with, without asking them to check out again.
 - Collect ERPNext Subscription invoices automatically.
-- Remind a customer about an overdue invoice three times, with a late fee on the third and a Service Paused tag after 30 days.
+- Remind a customer about an overdue invoice three times, with a late fee on the third and a Service Paused tag after 14 days.
 - Refund in full or in part, by hand or automatically when a Credit Note is issued.
 - Record Paystack payouts against your bank, fee and suspense accounts, so what reaches your
   account matches what is in your books.
@@ -347,7 +347,7 @@ With **Auto Charge Subscription Invoices** on, the 12:00 job also looks at invoi
 
 Tick **Send Payment Reminders** on the Paystack Gateway Setting (off by default). At 12:00, after the card charges, the job raises one ERPNext **Dunning** for each unpaid invoice that is 3, 7 and 14 days past its due date, and emails it with the invoice PDF. A reminder goes at most once a day, one level at a time, for invoices within the look-back window (**Collection Look-back (Days)**, 60). The days, the **Late Fee (%)** (10) and **Pause Service After (Days Overdue)** (30) are fields in the same **Payment Reminders** section.
 
-- **Late fee.** The third Dunning carries the fee, the fee percent of what is outstanding, in the Dunning's standard fee field with no interest. The email shows the fee and the total. The pay link bills the Dunning's total, and ERPNext books the fee to the Company's **Default Income Account** as a deduction on the receipt. The Sales Invoice is not changed. The payment terms in the email templates say "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue." Change that text too if you change a setting.
+- **Late fee.** The third Dunning carries the fee, the fee percent of what is outstanding, in the Dunning's standard fee field with no interest. The email shows the fee and the total. The pay link bills the Dunning's total, and ERPNext books the fee to the Company's **Default Income Account** as a deduction on the receipt. The Sales Invoice is not changed. The payment terms in the email templates say "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue." Change that text too if you change a setting.
 - **Card first.** A customer whose consented card will be charged (the company auto-charges, the card is usable, the customer is not Commercial) is charged, not reminded. A declined charge, or a card that is gone, starts the reminders. A payment already in progress holds them back.
 - **Commercial customers.** The same Dunning and fee, but the email has no Paystack link: it asks for an EFT of the total with the invoice number as the reference.
 - **Customers who turned emails off.** A customer who switched off **Payment receipts and reminders** in the portal still gets the Dunning, with the late fee on the third, but no email. A customer with no email address gets no Dunning.

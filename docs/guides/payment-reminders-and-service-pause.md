@@ -1,7 +1,7 @@
 ---
 title: Payment reminders and Service Paused
 ---
-When an invoice is overdue, the app reminds the customer three times, adds a late fee on the third reminder, and tags the customer **Service Paused** after 30 days. Each reminder is an ERPNext **Dunning** that is emailed with the invoice PDF. It is off by default, and the days, the fee and the pause days are settings, not code.
+When an invoice is overdue, the app reminds the customer three times, adds a late fee on the third reminder, and tags the customer **Service Paused** after 14 days. Each reminder is an ERPNext **Dunning** that is emailed with the invoice PDF. It is off by default, and the days, the fee and the pause days are settings, not code.
 
 To find it: Desk (`/app`) > **Paystack Gateway Setting** > the **Payment Reminders** section. The reminders are in **Dunning** (Accounting). The tag is on the **Customer**.
 
@@ -17,14 +17,14 @@ To find it: Desk (`/app`) > **Paystack Gateway Setting** > the **Payment Reminde
 | **Second Reminder (Days After Due Date)** | 7 | |
 | **Third Reminder (Days After Due Date)** | 14 | This reminder carries the late fee |
 | **Late Fee (%)** | 10 | Of what is outstanding on the invoice |
-| **Pause Service After (Days Overdue)** | 30 | A customer with an invoice this overdue is tagged **Service Paused**. 0 never pauses |
+| **Pause Service After (Days Overdue)** | 14 | A customer with an invoice this overdue is tagged **Service Paused**. 0 never pauses |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/guides/gateway-payment-reminders-dark.webp">
   <img src="../images/guides/gateway-payment-reminders-light.webp" alt="The Payment Reminders section of the Paystack Gateway Setting with Send Payment Reminders unticked, first, second and third reminder days of 3, 7 and 14, a late fee of 10 percent and Pause Service After set to 30 days overdue">
 </picture>
 
-> **Before you tick it on production:** settle old balances first, check the Company's **Default Income Account**, and update the terms sentence in the email templates to match your settings ("Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 30 days overdue."). The sentence is plain text and does not follow the settings.
+> **Before you tick it on production:** settle old balances first, check the Company's **Default Income Account**, and update the terms sentence in the email templates to match your settings ("Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue."). The sentence is plain text and does not follow the settings.
 
 ## 2. What the job does
 
@@ -57,7 +57,7 @@ Open **Dunning**. Each reminder is a row. A Dunning shows the customer, and for 
 
 An email with the subject `Reminder: invoice <number> is overdue | <company>`, `Second reminder: ...` or, on the third, `Final reminder: invoice <number> is overdue and a late fee applies | <company>`. The third one shows the invoice, the late fee, the total to pay and a **Pay now** button for the total.
 
-<img src="../images/guides/email-reminder-light.webp" alt="The final reminder email: a message that the invoice is now 15 days overdue so a late fee of 10% has been added and service pauses at 30 days, the invoice summary with an amount due of R880.00, the Services Rendered table, a red box showing Late fee 10% R80.00 and Total to pay R880.00, and a Secure Payment box with a PAY NOW button">
+<img src="../images/guides/email-reminder-light.webp" alt="The final reminder email: a message that the invoice is now 15 days overdue so a late fee of 10% has been added and service pauses at 14 days, the invoice summary with an amount due of R880.00, the Services Rendered table, a red box showing Late fee 10% R80.00 and Total to pay R880.00, and a Secure Payment box with a PAY NOW button">
 
 ## 5. Service Paused
 
