@@ -42,6 +42,13 @@ class ReminderTestCase(InvoiceEmailTestCase):
         )
         keys.start()
         self.addCleanup(keys.stop)
+        # Paystack is not asked whether an old link was paid.
+        paid = patch(
+            "frappe_paystack.utils.stale_links.has_payment_on_last_attempt",
+            return_value=False,
+        )
+        self.paid_on_paystack = paid.start()
+        self.addCleanup(paid.stop)
         for target in (MAIL, ATTACH_PRINT):
             patcher = patch(
                 target, return_value=PDF if target == ATTACH_PRINT else None
@@ -391,17 +398,22 @@ class TestReminderEmail(ReminderTestCase):
             text,
         )
 
-    def test_a_customer_who_switched_reminders_off_gets_no_email_and_no_dunning(self):
+    def test_a_customer_who_switched_reminders_off_gets_the_dunning_and_the_fee_but_no_email(
+        self,
+    ):
         save_settings(TEST_CUSTOMER, "email", {"invoices": False})
         self.addCleanup(
             frappe.db.delete,
             "Customer Notification Setting",
             {"customer": TEST_CUSTOMER},
         )
-        self.make_overdue(14)
+        for days in (3, 7, 14):
+            self.make_overdue(days)
+            dunning = self.remind()
+            self.age_reminders()
 
-        self.assertIsNone(self.remind())
-        self.assertEqual(reminders.get_reminders_sent(self.invoice), [])
+        self.assertEqual(self.level_of(dunning), 3)
+        self.assertEqual(frappe.db.get_value("Dunning", dunning, "dunning_fee"), 100)
         self.mail.assert_not_called()
 
     def test_without_an_email_address_there_is_no_dunning(self):
@@ -425,3 +437,44 @@ class TestReminderEmail(ReminderTestCase):
                 {"reference_doctype": "Sales Invoice", "reference_name": self.invoice},
             )
         )
+
+
+class TestEarlierLinks(ReminderTestCase):
+    def link_of(self, dunning: str) -> str:
+        doc = frappe.get_doc("Dunning", dunning)
+        log = log_pending_payment(doc, doc.grand_total, doc.currency)
+        self.addCleanup(frappe.db.delete, "Paystack Payment Log", {"name": log.name})
+        return log.name
+
+    def first_two(self) -> list[str]:
+        """Raise levels 1 and 2, then give each an unpaid link (level 2 would have closed level 1's)."""
+        dunnings = []
+        for days in (3, 7):
+            self.make_overdue(days)
+            dunnings.append(self.remind())
+            self.age_reminders()
+        return [self.link_of(dunning) for dunning in dunnings]
+
+    def test_a_new_reminder_deletes_the_older_unpaid_links(self):
+        first, second = self.first_two()
+        self.make_overdue(14)
+        self.remind()
+
+        self.assertFalse(frappe.db.exists("Paystack Payment Log", first))
+        self.assertFalse(frappe.db.exists("Paystack Payment Log", second))
+
+    def test_a_link_with_a_payment_on_paystack_is_kept(self):
+        first, _second = self.first_two()
+        self.make_overdue(14)
+        self.paid_on_paystack.return_value = True
+        self.remind()
+
+        self.assertTrue(frappe.db.exists("Paystack Payment Log", first))
+
+    def test_a_log_holding_money_is_never_touched(self):
+        first, _second = self.first_two()
+        frappe.db.set_value("Paystack Payment Log", first, "amount_paid", 100)
+        self.make_overdue(14)
+        self.remind()
+
+        self.assertTrue(frappe.db.exists("Paystack Payment Log", first))
