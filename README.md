@@ -500,17 +500,24 @@ The reason is written to the settlement's **Errors** field, and the payout is re
 
 ### Workspace
 
-**Paystack Dashboard** carries eight number cards:
+**Paystack Dashboard** shows a manager, without filtering anything, what came in, what is owed and whether auto-charge, reminders and links are working. Only **Accounts Manager** and **System Manager** see it; the queries behind its Custom cards and charts refuse anyone else. Its cards and charts are created on install and after every migrate; a card or chart that already exists is left as it is.
 
-| | |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="img/paystack-dashboard-dark.webp">
+  <img src="img/paystack-dashboard-light.webp" alt="The Paystack Dashboard workspace in Desk: Collections cards for today, this week and this month above a bar chart of the money collected by saved card, payment link and card check; Owed and auto-charge cards with charts of overdue invoices by age and subscribers on auto-charge; Reminders and links cards with charts of open Dunnings by level and payment links sent against paid by month; Payouts and reconciliation; Customer portal; then the older Needs Attention, Failures and Payments sections and the links to records and reports.">
+</picture>
+
+| Section | Cards and charts |
 |---|---|
-| Paystack Awaiting Settlement | Paystack Needs Attention |
-| Paystack Failed Payments | Paystack Payouts Not Booked |
-| Paystack Reconciliation Mismatches | Paystack Refunds Pending |
-| Paystack Failed API Calls | Paystack Errors Unreviewed |
+| Collections | **Paystack Collected Today**, **This Week** and **This Month**: the `amount_paid` of captured Payment Logs (Processed, Needs Attention, Completed, Partially Refunded, Refunded) by payment date, gross of Paystack's fee and of refunds. The week starts on the site's **First Day of the Week**. Chart **Paystack Collected by Method** splits the same three periods into **Saved card** (the log charged a saved card), **Card check** (the portal's card check, a log against a Customer) and **Payment link** (everything else: an emailed or copied link, a reminder, the portal's Pay button). |
+| Owed and auto-charge | **Invoices Outstanding** (submitted, not returns) and **Invoices Overdue** (past the due date). Chart **Overdue by Age**: 0–30, 31–60 and 61+ days past the due date. **Paystack Consented Cards**: saved cards that are active, reusable, not expired and carry recurring consent. Chart **Customers on Auto-Charge**: customers with a Subscription that is not Cancelled or Completed, split by whether the noon job will charge them (the company auto-charges, the customer is not Commercial and has a consented card). |
+| Reminders and links | **Paystack Failed Charges (7 Days)**: logs marked Failed in the last 7 days (by when the log last changed; it stores no failure time). **Late Fees Raised**: the fee on submitted Dunnings. **Late Fees Collected**: the Dunning fee deductions on submitted receipts. **Customers Service Paused**: customers tagged **Service Paused**. Chart **Open Dunnings by Level**: submitted, unresolved Dunnings at their highest level. Chart **Payment Links Sent vs Paid**: Paystack Payment Requests made in each of the last 6 months (submitted or later cancelled, leaving out those a saved card was charged on) against those now Paid. |
+| Payouts and reconciliation | **Paystack Awaiting Payout**: captured money no settlement has paid out yet (fully refunded logs left out), **Paystack Payouts Not Booked**, **Paystack Reconciliation Mismatches**. |
+| Customer portal | **Customers with Portal Login**: enabled customers with a Contact whose enabled Website User can log in. **Customers Logged In (30 Days)**: those whose user logged in in the last 30 days. **Open Referrals**: Customer Referrals at Pending; shown only on a site that has the **Customer Referral** doctype (the Evergro portal). |
+| Needs Attention, Failures | **Paystack Awaiting Settlement**, **Paystack Failed Payments**, **Paystack Refunds Pending**, **Paystack Needs Attention**, **Paystack Failed API Calls**, **Paystack Errors Unreviewed**. |
+| Payments | Charts **Paystack Payments Captured** (daily, last month) and **Paystack Payments by Status**. |
 
-Plus two charts: **Paystack Payments Captured** (daily, last month) and **Paystack Payments by
-Status**.
+Sums are in the company currency and add up every company on the site.
 
 ### Reports
 

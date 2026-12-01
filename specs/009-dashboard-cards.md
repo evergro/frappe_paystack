@@ -1,6 +1,6 @@
 # 009 Management cards on the Paystack Dashboard
 
-Status: Spec written on `feat/009-dashboard-cards`.
+Status: Done. Phases 1 to 4 built on `feat/009-dashboard-cards` and squash merged into local `version-15`, 2026-12-01. Waits for push and deploy.
 
 ## Problem
 
@@ -10,7 +10,7 @@ Management cannot see at a glance how much money came in, who owes what, which c
 
 One Desk workspace where a manager sees, without filtering anything:
 
-- money collected through Paystack today, this week and this month, split by saved card, emailed link and card at checkout;
+- money collected through Paystack today, this week and this month, split by saved card, payment link and card check;
 - what customers owe, and how old the overdue part is (0–30, 31–60, over 60 days);
 - how many subscribers are on auto-charge and how many cards carry recurring consent;
 - failed charges in the last 7 days, open reminders by level, late fees raised and collected, and customers whose service is paused;
@@ -27,9 +27,9 @@ One Desk workspace where a manager sees, without filtering anything:
 | Simple counts and sums | **Document Type** cards with static filters where Frappe's filters can express the question (including the `Timespan` operator for today, this week, this month and the last 7 days) | Standard, no code, and staff can click through to the filtered list |
 | Everything else | **Custom** cards (`method`) and **Custom** charts (a **Dashboard Chart Source** in `frappe_paystack/dashboard_chart_source/`) backed by one module, `utils/dashboard.py` | Buckets by age, by level, by how a payment was made, and joins across doctypes cannot be written as list filters. One module holds the queries, so they are tested in one place |
 | Who sees it | The workspace is restricted to **Accounts Manager** and **System Manager** (either role). Every custom card and chart method also checks for one of the two roles and refuses anyone else. Document Type cards keep Frappe's own read check on the doctype | Owner asked for Accounts Manager or System Manager. These are the roles that already move money in this app (refund, charge saved card, Complete Payment). **Accounts User** loses sight of the workspace; the five reports stay readable by them |
-| How a payment was made | A captured Payment Log is **Saved card** when it carries `customer_authorization` (charged on a stored card: the noon job, staff's **Charge saved card**, or the customer picking a saved card at checkout). Otherwise it is **Emailed link** when its Payment Request was emailed (`mute_email` = 0, the on-submit email of spec 001) or it bills a Dunning (the reminder email of spec 008). Everything else is **Card at checkout** (the portal's Pay button, the card check, a link staff copied, a Sales Order) | These are the only facts the app stores about the route. See Open question 1 |
+| How a payment was made | A captured Payment Log is **Saved card** when it carries `customer_authorization` (charged on a stored card: the noon job, staff's **Charge saved card**, or the customer picking a saved card at checkout). It is **Card check** when it is linked to a Customer (the portal's card check, `utils/card_check.py`). Everything else is **Payment link** (an emailed or copied link, a reminder, the portal's Pay button, a Sales Order). Changed from the plan's "Emailed link / Card at checkout" split: the Payment Request behind a captured log is often gone or re-used, so whether it was emailed is not a reliable fact; the three routes above are what the log itself stores. Assumed, confirm (Open question 1) |
 | Money collected | Sum of `amount_paid` on Payment Logs in a captured status (`Processed`, `Needs Attention`, `Completed`, `Partially Refunded`, `Refunded`), by `payment_date`. Gross of Paystack's fee and of refunds | Same set the existing **Paystack Payments Captured** chart uses. Refunds have their own card already |
-| Overdue age | Sales Invoices submitted, not returns, with `outstanding_amount` > 0 and `due_date` before today, bucketed by days past `due_date`: 1–30 (labelled 0–30), 31–60, over 60 | The invoice due date is what the reminders and the service pause already use (spec 008) |
+| Overdue age | Sales Invoices submitted, not returns, with `outstanding_amount` > 0 and `due_date` before today, bucketed by days past `due_date`: 1–30 (labelled 0–30), 31–60, 61+ | The invoice due date is what the reminders and the service pause already use (spec 008) |
 | On auto-charge | A customer with a Subscription that is not Cancelled or Completed is **on auto-charge** when their company's gateway has **Auto Charge Subscription Invoices** ticked, they are not in a Commercial Customer Group, and they have a usable saved card with recurring consent. Every other such subscriber is **not on auto-charge** | The same three rules the noon job applies (spec 006). Customers without a subscription are not billed automatically anyway, so counting them would hide the real gap |
 | Consented cards | Saved cards that are active, reusable, not expired and carry `recurring_consent` | `is_usable()` on the card, so an expired card is not counted |
 | Failed charges | Payment Logs at `Failed` modified in the last 7 days | The log has no failure date; `modified` is the moment it was marked Failed (a failed log is not edited again) |
@@ -37,18 +37,18 @@ One Desk workspace where a manager sees, without filtering anything:
 | Late fees raised | Sum of `dunning_fee` on submitted Dunnings | A cancelled Dunning is a waived fee |
 | Late fees collected | Sum of the fee deductions on submitted Payment Entries that name a Dunning (`Payment Entry Deduction.dunning`), as ERPNext's own `get_paid_dunning_amount` reads them | The deduction is where ERPNext books a collected fee (spec 008); the Dunning's status alone does not say whether the fee or only the invoice was paid |
 | Service paused | Customers whose tags hold **Service Paused** (`_user_tags`) | The tag spec 008 sets |
-| Links sent versus paid | A chart over the last 6 months, by the request's `transaction_date`: Paystack Payment Requests that were emailed (`mute_email` = 0, submitted or later cancelled) against those of them now `Paid` | The emailed Payment Request is the lasting record of a sent link. Payment Logs are deleted by the stale-link cleanup (spec 002), so they cannot count what was sent |
+| Links sent versus paid | A chart over the last 6 months, by the month the request was **created**: Paystack Payment Requests that were submitted (or later cancelled), leaving out requests a saved card was charged on, against those of them now `Paid`. Changed from the plan: ERPNext leaves the request's `transaction_date` empty, so creation is the date; and `mute_email` is not used, because a link staff copy or the portal opens is a sent link too. Assumed, confirm | The Payment Request is the lasting record of a link. Payment Logs are deleted by the stale-link cleanup (spec 002), so they cannot count what was sent |
 | Waiting for a payout | Sum of `amount_paid` on captured Payment Logs (not `Refunded`) with no Paystack Settlement | The settlement webhook stamps the log it paid out (README, Settlement and fees) |
 | Payouts and mismatches | Reuse the existing **Paystack Payouts Not Booked** and **Paystack Reconciliation Mismatches** cards, moved into a **Payouts and reconciliation** section | No duplicates |
 | Portal login | A Customer has a portal login when a Contact linked to it has an enabled User of type Website User. Logins in the last 30 days counts those users whose `last_login` is within 30 days | Standard doctypes only. Contact to Customer is the link ERPNext's own portal uses (`get_parents_for_user`) |
 | Open referrals | `Customer Referral` at `Pending`. The card exists on every site, but the workspace shows it only when the `Customer Referral` doctype exists; `after_migrate` adds or removes it | Owner: skip it when the portal is not installed. A workspace that names a missing Number Card drops all of its cards in Frappe v15, so the card is always created and only its place on the workspace is conditional |
-| Currency | Sums are in the company currency, across every company | Evergro runs one company in ZAR. A multi-company site would add currencies together; see Out of scope |
+| Currency | Sums are in the company currency, across every company. Count cards and count charts are created with an empty **Currency**: a new Number Card or Dashboard Chart otherwise takes the site's default currency, and Desk then shows a count as money (found in the browser check) | Evergro runs one company in ZAR. A multi-company site would add currencies together; see Out of scope |
 
 ## Data
 
 No new doctype or field. New records, all created by code:
 
-- Number Cards: **Paystack Collected Today**, **Paystack Collected This Week**, **Paystack Collected This Month**, **Invoices Outstanding**, **Invoices Overdue**, **Paystack Consented Cards**, **Paystack Failed Charges (7 Days)**, **Late Fees Raised**, **Late Fees Collected**, **Customers Service Paused**, **Paystack Awaiting Payout**, **Customers with Portal Login**, **Portal Logins (30 Days)**, **Open Referrals**.
+- Number Cards: **Paystack Collected Today**, **Paystack Collected This Week**, **Paystack Collected This Month**, **Invoices Outstanding**, **Invoices Overdue**, **Paystack Consented Cards**, **Paystack Failed Charges (7 Days)**, **Late Fees Raised**, **Late Fees Collected**, **Customers Service Paused**, **Paystack Awaiting Payout**, **Customers with Portal Login**, **Customers Logged In (30 Days)**, **Open Referrals**.
 - Dashboard Chart Sources (files in the app): **Paystack Collected by Method**, **Overdue by Age**, **Customers on Auto-Charge**, **Open Dunnings by Level**, **Payment Links Sent vs Paid**.
 - Dashboard Charts of the same names.
 
@@ -83,11 +83,17 @@ Build: README (Workspace section), ARCHITECTURE, change log, screenshots `img/pa
 
 ## Open questions
 
-1. "By card, saved card and link": the app does not store which screen a customer paid from, only whether a saved card was charged and whether the link was emailed. The split is **Saved card**, **Emailed link** (on-submit email or a reminder) and **Card at checkout** (everything else, mainly the portal's Pay button and the card check). Is that the split you want, or should the portal's Pay button count as a link?
-2. Should **Money collected** include EFT and cash receipts (all Payment Entries received), or stay Paystack only?
-3. Failed charges have no failure time stored; the card uses the time the log last changed. Good enough, or should the log record when it failed?
-4. Accounts Users lose the workspace. Should they keep it (the cards would then show them the same money figures)?
+The owner was away while this was built; each answer below is assumed, confirm.
+
+1. "By card, saved card and link": the app does not store which screen a customer paid from. Built as **Saved card**, **Card check** and **Payment link** (everything else, including the portal's Pay button). Assumed, confirm.
+2. **Money collected** stays Paystack only; EFT and cash are left to ERPNext's Accounts workspace. Assumed, confirm.
+3. Failed charges use the time the log last changed. Assumed good enough, confirm.
+4. Accounts Users lose the workspace and keep the five reports. Assumed, confirm.
+5. "This week" follows the site's **First Day of the Week** (Sunday on `evergro.local`). Assumed, confirm whether the week should start on Monday (a System Settings change, not code).
 
 ## Progress
 
 - 2026-12-01: Spec written.
+- 2026-12-01: Phases 1 to 3 built (`utils/dashboard.py`, `dashboard_widgets.py`, five Dashboard Chart Sources, `after_migrate` in `hooks.py`, the workspace sections and roles). Differences from the plan are marked "Changed from the plan" in Decisions (payment method split, links by creation date). The card for recent logins is named **Customers Logged In (30 Days)**, not "Portal Logins (30 Days)", because it counts customers, not logins.
+- 2026-12-01: Browser check on `evergro.local` as Administrator found counts shown as money ("R 0.00" consented cards, "R 19.00" on the auto-charge donut): new Number Cards and Dashboard Charts take the site's default currency. Fixed by creating count widgets with an empty currency; test `test_only_money_widgets_carry_a_currency` fails without the fix and passes with it. Existing records on `evergro.local` and `test-paystack.local` were corrected by hand (they never reached production). Chart labels shortened so they fit a half-width chart (month names, "61+ days", Yes/No). Numbers checked against SQL: outstanding R 102,058, overdue R 27,969 (all 0–30 days), collected this week R 7,159 (29 Nov to 5 Dec), consented cards 0.
+- 2026-12-01: Phase 4: README Workspace section, ARCHITECTURE (Dashboard row, tree), change log 15.11.0, screenshots `img/paystack-dashboard-light.webp` and `-dark.webp` (1280 px). Dev data note: **Customers with Portal Login** shows 143 on `evergro.local` because of e2e and demo users at example.com; 2 without them.

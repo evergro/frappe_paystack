@@ -65,7 +65,8 @@ Payouts: `settlement.success` records a **Paystack Settlement** and one Journal 
 | Sweeps | `utils/sweep.py` | Shared reporting for the retry jobs |
 | Portal and website | `utils/portal.py`, `www/my-payments`, `www/paystack-checkout` | `/my-payments` and website permissions |
 | POS and print | `utils/pos_payment.py`, `utils/printing.py`, `utils/qr.py` | POS links, the print format helpers, QR codes |
-| Install and patches | `setup.py`, `migration.py`, `patches/v15_0/` | Gateway, Mode of Payment, workspace widgets, the receipt Notification, the Payment Request message |
+| Dashboard | `dashboard_widgets.py`, `utils/dashboard.py`, `frappe_paystack/dashboard_chart_source/` | The management cards and charts of the **Paystack Dashboard** (spec 009): their definitions, the queries behind the Custom ones (each checks for Accounts Manager or System Manager), and where the optional Open Referrals card sits |
+| Install and patches | `setup.py`, `migration.py`, `patches/v15_0/` | Gateway, Mode of Payment, workspace widgets (on install and after every migrate), the receipt Notification, the Payment Request message |
 
 ## DocTypes
 
@@ -138,6 +139,7 @@ frappe_paystack/
 │   ├── change_log/
 │   │   └── v15/
 │   │       ├── v15_10_0.md
+│   │       ├── v15_11_0.md
 │   │       ├── v15_5_0.md
 │   │       ├── v15_6_0.md
 │   │       ├── v15_7_0.md
@@ -147,6 +149,13 @@ frappe_paystack/
 │   │   ├── __init__.py
 │   │   └── desktop.py
 │   ├── frappe_paystack/
+│   │   ├── dashboard_chart_source/
+│   │   │   ├── customers_on_auto_charge/
+│   │   │   ├── open_dunnings_by_level/
+│   │   │   ├── overdue_by_age/
+│   │   │   ├── payment_links_sent_vs_paid/
+│   │   │   ├── paystack_collected_by_method/
+│   │   │   └── __init__.py
 │   │   ├── doctype/
 │   │   │   ├── paystack_customer_authorization/
 │   │   │   ├── paystack_customer_group/
@@ -240,6 +249,7 @@ frappe_paystack/
 │   │   ├── test_consent_box.py
 │   │   ├── test_correlation.py
 │   │   ├── test_customer_emails.py
+│   │   ├── test_dashboard.py
 │   │   ├── test_dunning.py
 │   │   ├── test_events.py
 │   │   ├── test_factories.py
@@ -281,6 +291,7 @@ frappe_paystack/
 │   │   ├── checkout.py
 │   │   ├── customer_emails.py
 │   │   ├── customer_kind.py
+│   │   ├── dashboard.py
 │   │   ├── invoice_emails.py
 │   │   ├── notification_settings.py
 │   │   ├── overdue_collection.py
@@ -315,6 +326,7 @@ frappe_paystack/
 │   │   └── __init__.py
 │   ├── __init__.py
 │   ├── api.py
+│   ├── dashboard_widgets.py
 │   ├── events.py
 │   ├── hooks.py
 │   ├── migration.py
@@ -326,7 +338,9 @@ frappe_paystack/
 │   ├── gateway.png
 │   ├── payment.png
 │   ├── payment_button.png
-│   └── payment_page.png
+│   ├── payment_page.png
+│   ├── paystack-dashboard-dark.webp
+│   └── paystack-dashboard-light.webp
 ├── js-tests/
 │   ├── activity_report.test.js
 │   ├── apply_payment.test.js
@@ -359,7 +373,8 @@ frappe_paystack/
 │   ├── 005-charge-on-due-date.md
 │   ├── 006-consent-and-invoice-emails.md
 │   ├── 007-charge-overdue-with-consent.md
-│   └── 008-payment-reminders.md
+│   ├── 008-payment-reminders.md
+│   └── 009-dashboard-cards.md
 ├── .coveragerc
 ├── .dockerignore
 ├── .flake8

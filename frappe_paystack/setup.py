@@ -273,13 +273,13 @@ def ensure_pos_invoice_fields() -> None:
     settings.save()
 
 
-def ensure_number_cards() -> None:
+def ensure_number_cards(cards: list[dict[str, Any]] = NUMBER_CARDS) -> None:
     """
     Create the number cards the Paystack workspace refers to.
 
     An existing card keeps whatever filters it carries.
     """
-    for card in NUMBER_CARDS:
+    for card in cards:
         if frappe.db.exists(NUMBER_CARD, card["name"]):
             continue
 
@@ -298,9 +298,9 @@ def ensure_number_cards() -> None:
         doc.insert()
 
 
-def ensure_dashboard_charts() -> None:
+def ensure_dashboard_charts(charts: list[dict[str, Any]] = DASHBOARD_CHARTS) -> None:
     """Create the charts the Paystack workspace refers to."""
-    for chart in DASHBOARD_CHARTS:
+    for chart in charts:
         if frappe.db.exists(DASHBOARD_CHART, chart["chart_name"]):
             continue
 
@@ -311,8 +311,21 @@ def ensure_dashboard_charts() -> None:
 
 def create_dashboard_widgets() -> None:
     """Create everything the Paystack workspace renders beyond its links."""
+    # Imported here: the management queries import the payment code, which imports this module.
+    from frappe_paystack.dashboard_widgets import MANAGEMENT_CARDS, MANAGEMENT_CHARTS
+
     ensure_number_cards()
     ensure_dashboard_charts()
+    ensure_number_cards(MANAGEMENT_CARDS)
+    ensure_dashboard_charts(MANAGEMENT_CHARTS)
+
+
+def after_migrate() -> None:
+    """Create any dashboard card a new version added, and place the optional referral card."""
+    from frappe_paystack.dashboard_widgets import sync_referral_card
+
+    create_dashboard_widgets()
+    sync_referral_card()
 
 
 def after_install() -> None:
@@ -330,9 +343,7 @@ def after_install() -> None:
 
 def default_payment_request_message() -> str:
     """Return the payment request email this app ships."""
-    path = frappe.get_app_path(
-        "frappe_paystack", "templates", "emails", PAYMENT_REQUEST_MESSAGE_FILE
-    )
+    path = frappe.get_app_path("frappe_paystack", "templates", "emails", PAYMENT_REQUEST_MESSAGE_FILE)
     return frappe.read_file(path)
 
 

@@ -1,0 +1,13 @@
+{
+ "creation": "2026-12-01 12:00:00.000000",
+ "docstatus": 0,
+ "doctype": "Dashboard Chart Source",
+ "idx": 0,
+ "modified": "2026-12-01 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Frappe Paystack",
+ "name": "Customers on Auto-Charge",
+ "owner": "Administrator",
+ "source_name": "Customers on Auto-Charge",
+ "timeseries": 0
+}
