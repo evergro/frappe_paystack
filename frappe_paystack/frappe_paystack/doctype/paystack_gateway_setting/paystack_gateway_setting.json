@@ -31,7 +31,15 @@
   "section_break_customer_emails",
   "email_sales_invoice_payment_request",
   "email_sales_order_payment_request",
-  "commercial_customer_groups"
+  "commercial_customer_groups",
+  "section_break_reminders",
+  "send_payment_reminders",
+  "first_reminder_days",
+  "second_reminder_days",
+  "third_reminder_days",
+  "column_break_reminders",
+  "late_fee_percent",
+  "service_pause_days"
  ],
  "fields": [
   {
@@ -198,6 +206,56 @@
    "fieldtype": "Table MultiSelect",
    "label": "Commercial Customer Groups",
    "options": "Paystack Customer Group"
+  },
+  {
+   "fieldname": "section_break_reminders",
+   "fieldtype": "Section Break",
+   "label": "Payment Reminders",
+   "description": "Overdue invoices get three reminders, each an ERPNext Dunning. The payment terms in the email templates say 14 days, 10% and 30 days: change the text if you change these."
+  },
+  {
+   "default": "0",
+   "fieldname": "send_payment_reminders",
+   "fieldtype": "Check",
+   "label": "Send Payment Reminders",
+   "description": "Raises a Dunning and emails it for each overdue invoice, once a day at noon, unless the customer's card is about to be charged. Also marks customers whose service is paused."
+  },
+  {
+   "default": "3",
+   "fieldname": "first_reminder_days",
+   "fieldtype": "Int",
+   "label": "First Reminder (Days After Due Date)"
+  },
+  {
+   "default": "7",
+   "fieldname": "second_reminder_days",
+   "fieldtype": "Int",
+   "label": "Second Reminder (Days After Due Date)"
+  },
+  {
+   "default": "14",
+   "fieldname": "third_reminder_days",
+   "fieldtype": "Int",
+   "label": "Third Reminder (Days After Due Date)",
+   "description": "The third reminder carries the late fee."
+  },
+  {
+   "fieldname": "column_break_reminders",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "10",
+   "fieldname": "late_fee_percent",
+   "fieldtype": "Percent",
+   "label": "Late Fee (%)",
+   "description": "Of what is outstanding on the invoice, added to the third reminder."
+  },
+  {
+   "default": "30",
+   "fieldname": "service_pause_days",
+   "fieldtype": "Int",
+   "label": "Pause Service After (Days Overdue)",
+   "description": "A customer with an invoice this overdue is tagged Service Paused. 0 never pauses."
   }
  ],
  "links": [],
