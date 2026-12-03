@@ -150,9 +150,8 @@
 			},
 
 			planBadge() {
-				return this.isSubscription
-					? __("Monthly subscription")
-					: __("One-time payment");
+				if (!this.isSubscription) return __("One-time payment");
+				return this.doc.plan_badge_text || __("Monthly subscription");
 			},
 
 			busyLabel() {

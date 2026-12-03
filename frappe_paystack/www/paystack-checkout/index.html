@@ -52,7 +52,7 @@
 						<li v-for="(line, i) in doc.lines" :key="i">
 							<span class="ev-qty">[% line.qty %]</span>
 							<span class="ev-line-text">
-								<strong>[% line.name %] <span class="ev-line-tag" v-if="isSubscription && !doc.authorise">[% line.recurring ? '{{ _("Monthly") }}' : '{{ _("Once-off") }}' %]</span></strong>
+								<strong>[% line.name %] <span class="ev-line-tag" v-if="isSubscription && !doc.authorise">[% line.recurring ? (doc.recurring_label || '{{ _("Monthly") }}') : '{{ _("Once-off") }}' %]</span></strong>
 								<small v-if="line.description">[% line.description %]</small>
 								<small v-if="line.bullets && line.bullets.length"><ul class="ev-bullets"><li v-for="b in line.bullets" :key="b">[% b %]</li></ul></small>
 							</span>
@@ -171,7 +171,7 @@
               <span>
                   {{ _("Save my card details for future payments") }}
                   <small v-if="isSubscription">
-                      {{ _("Required so your monthly payment can be taken.") }}
+                      [% doc.save_card_reason_text || '{{ _("Required so your monthly payment can be taken.") }}' %]
                   </small>
               </span>
           </label>
