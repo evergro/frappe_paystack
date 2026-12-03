@@ -165,10 +165,7 @@ When the logged-in user is a contact of the document's customer (ERPNext's
 
 #### A subscription's first invoice
 
-An invoice a Subscription raised may also carry once-off items. The page shows the invoice as
-due today, then the monthly amount from the Subscription itself (each plan's rate for the period
-times its quantity, less the Subscription's discount), tags lines **Monthly** or **Once-off**, and
-the stored consent names both amounts.
+An invoice a Subscription raised may also carry once-off items. The page shows the invoice as due today, then what the Subscription's next invoice will ask and how often ("then R18 028.00 a year"), tags lines **Monthly** (or **Yearly**, by the Subscription's billing interval) or **Once-off**, shows a **Monthly subscription** or **Yearly subscription** badge, and the stored consent names both amounts. The next invoice is priced the way ERPNext will raise it, without saving anything: the Subscription's own `get_items_from_plans` (so an app that overrides the Subscription class prices it its way), the Subscription's discount, the Sales Invoice `before_validate` hooks other apps add (an annual discount, for example), and the invoice's taxes and rounding. It is priced for a full period, without ERPNext's proration by today's date.
 
 #### Payment attempts
 
