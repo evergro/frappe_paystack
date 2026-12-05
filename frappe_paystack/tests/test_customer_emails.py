@@ -25,6 +25,7 @@ from frappe_paystack.tests.factories import (
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
 from frappe_paystack.utils.customer_emails import (
+    SKIP_EMAIL_FLAG,
     is_payment_request_email_due,
     queue_payment_request_email,
     send_payment_request_email,
@@ -250,6 +251,17 @@ class TestWhenToSend(CustomerEmailTestCase):
 
         self.enqueue.assert_not_called()
         self.assertTrue(is_payment_request_email_due(self.order_doc()))
+
+    def test_a_flagged_document_submits_without_the_email(self):
+        doc = self.order_doc()
+        doc.flags[SKIP_EMAIL_FLAG] = True
+        self.enqueue.reset_mock()
+
+        queue_payment_request_email(doc)
+        self.enqueue.assert_not_called()
+
+        queue_payment_request_email(self.order_doc())
+        self.enqueue.assert_called_once()
 
     def test_credit_note_is_skipped(self):
         doc = self.invoice_doc()

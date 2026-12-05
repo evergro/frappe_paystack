@@ -310,6 +310,8 @@ The request is made in the background after the submit is saved, so a mail or ga
 
 No payment link is made for a credit note or a document with nothing unpaid. A subscription invoice that the noon job will charge to a saved card gets the [card notice](#card-notice) instead, and a customer in a Commercial Customer Group gets the [plain invoice](#commercial-customers). A Sales Order goes to every customer with a link, saved card or not, except Commercial customers, who get nothing. If an open request already exists, nothing new is sent. To send again, cancel the open request and create a new one (ERPNext hides **Resend Payment Email** once a Paystack request has its link, because its status is then Initiated). If the send fails, the request is undone and the error is logged on the document, so nothing half-sent is left behind.
 
+Another app that sends the customer its own message for one document sets `doc.flags[SKIP_EMAIL_FLAG] = True` (from `frappe_paystack.utils.customer_emails`) before it submits; that document then gets no email.
+
 The subject is `Your invoice from <company> | <invoice>` or `Your order from <company> | <order>`.
 
 ### Card notice

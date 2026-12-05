@@ -23,6 +23,9 @@ GATEWAY_DOCTYPE = "Paystack Gateway Setting"
 SALES_INVOICE = "Sales Invoice"
 SALES_ORDER = "Sales Order"
 
+# Set doc.flags[SKIP_EMAIL_FLAG] before submit when the caller sends the customer its own message.
+SKIP_EMAIL_FLAG = "is_payment_email_skipped"
+
 # Which email a submitted document gets.
 PAYMENT_LINK = "payment link"
 CARD_NOTICE = "card notice"
@@ -89,6 +92,8 @@ def is_payment_request_email_due(doc: Any) -> bool:
 
 def queue_payment_request_email(doc: Any, method: str | None = None) -> None:
     """Send the customer's email once the submit commits, so a mail error never blocks it."""
+    if doc.flags.get(SKIP_EMAIL_FLAG):
+        return
     kind = get_email_kind(doc)
     if not kind:
         return
