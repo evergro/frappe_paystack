@@ -38,8 +38,12 @@ def get_late_fee_amount(doc: Any) -> float:
 
 
 def is_amendable(doc: Any) -> bool:
-    """Report whether the invoice may be cancelled and amended: nothing paid, nothing on the way."""
-    if doc.docstatus != 1 or doc.is_return or doc.is_pos or has_late_fee_line(doc):
+    """Report whether the invoice may be cancelled and amended: nothing paid, nothing on the way, no fee."""
+    return not has_late_fee_line(doc) and is_unpaid(doc)
+
+
+def is_unpaid(doc: Any) -> bool:
+    if doc.docstatus != 1 or doc.is_return or doc.is_pos:
         return False
     return (
         is_whole_amount_outstanding(doc)
@@ -190,6 +194,9 @@ def amend_with_late_fee(doc: Any, fee_percent: float) -> Any:
     fee = flt(flt(doc.outstanding_amount) * flt(fee_percent) / 100, precision)
     if fee <= 0:
         frappe.throw(_("The late fee of {0} is nothing.").format(doc.name))
+    # Whoever calls, money on the invoice would be lost with the old one
+    if not is_unpaid(doc):
+        frappe.throw(_("{0} has a payment on it, so it cannot be amended with a late fee.").format(doc.name))
     # Locks the invoice, so a payment cannot be booked against it while it is replaced
     frappe.db.get_value(SALES_INVOICE, doc.name, "name", for_update=True)
     retire_open_links(doc)

@@ -214,6 +214,13 @@ class TestWhatIsLeftAlone(AmendmentTestCase):
 
         self.assertTrue(amendment.has_payment_record(frappe.get_doc("Sales Invoice", self.invoice)))
 
+    def test_amending_directly_refuses_an_invoice_with_money_on_it(self):
+        self.mark_part_paid()
+
+        with self.assertRaises(frappe.ValidationError):
+            amendment.amend_with_late_fee(frappe.get_doc("Sales Invoice", self.invoice), 10)
+        self.assertEqual(frappe.db.get_value("Sales Invoice", self.invoice, "docstatus"), 1)
+
     def test_a_log_that_holds_money_leaves_it_alone(self):
         log = PaymentLogFactory.create(linked_docname=self.invoice, amount=INVOICE_AMOUNT)
         self.addCleanup(frappe.db.delete, "Paystack Payment Log", {"name": log})
