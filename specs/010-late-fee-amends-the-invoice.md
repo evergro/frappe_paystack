@@ -1,6 +1,6 @@
 # 010 The late fee amends the invoice
 
-Status: In progress on `fix/late-fee-amends-the-invoice`. Owner request of 2026-12-06. Portal side: portal spec 053.
+Status: Built on `fix/late-fee-amends-the-invoice`. Owner request of 2026-12-06. Portal side: portal spec 053.
 
 ## Problem
 
@@ -56,3 +56,4 @@ None. Assumed: an invoice for a customer with no email address is still skipped,
 ## Progress
 
 - 2026-12-06: Spec written.
+- 2026-12-06: Phases 1 and 2 built. `utils/late_fee_amendment.py`, used from `remind_invoice` at the fee level. Changes from the plan: a draft amendment is never counted; the fee row is the standard Item **Late Fee**, made on demand; the old Dunnings are kept (cancel with `ignore_links`). 19 tests in `test_late_fee_amendment.py`; `test_payment_reminders` (35) now runs its fee tests with `is_amendable` off, as the part-paid path. Production: the third reminder amends after deploy together with portal 053 (the portal hooks must skip amended invoices first).
