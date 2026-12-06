@@ -31,7 +31,7 @@ Our fork of `mymi14s/frappe_paystack`, a Paystack gateway for ERPNext through th
 | Frappe app / module | `frappe_paystack` / `Frappe Paystack` |
 | Code | `frappe_paystack/api.py` (webhook, links, charges), `frappe_paystack/utils/` (one module per job), doctypes under `frappe_paystack/frappe_paystack/doctype/` |
 | Specs | `specs/NNN-name.md`. Each spec's **Data** section lists any field it adds |
-| Docs | `README.md` is the user guide today. `DOCS.md` says how to write it |
+| Docs | `README.md` is the short overview; reference is in `docs/reference/`. `DOCS.md` says how to write it |
 
 ## Rules for this app
 

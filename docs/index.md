@@ -3,7 +3,7 @@ title: Frappe Paystack docs
 ---
 Frappe Paystack takes card payments for Evergro Landscapers on ERPNext through Paystack. Customers pay by link, by saved card or automatically on their due date, and get a request and a receipt by email. The guides below are for staff who take payments and check the books, and for new developers. Each guide covers one task: what it is for, where to find it in Desk, the steps, what the customer sees and what can go wrong.
 
-The full reference (install, settings, refunds, payouts, reports, security, development) is in the [README](../README.md). How the app is built is in the [architecture](../ARCHITECTURE.md).
+The reference pages (settings, taking payment, emails, refunds and payouts, reports, security, testing) are in [`reference/`](reference/settings-and-webhook.md) and [`development/`](development/testing.md). The [README](../README.md) is the short overview. How the app is built is in the [architecture](../ARCHITECTURE.md).
 
 ## Guides
 
