@@ -3,7 +3,7 @@ app_title = "Frappe Paystack"
 app_publisher = "Anthony Emmanuel"
 app_description = "Paystack integration for Frappe/ERPNext"
 app_email = "hackacehuawei@gmail.com"
-app_license = "mit"
+app_license = "MIT AND LicenseRef-Evergro-Proprietary"
 
 required_apps = ["erpnext", "payments"]
 

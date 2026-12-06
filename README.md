@@ -127,4 +127,11 @@ Read [`AGENTS.md`](AGENTS.md), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`DOCS.md`]
 
 ## License
 
-MIT. See [`license.txt`](license.txt). Its copyright line still holds the template text `[year] [fullname]`, so fill it in before you share the code.
+This app has two parts under two licences.
+
+- The upstream code from [mymi14s/frappe_paystack](https://github.com/mymi14s/frappe_paystack) is MIT licensed, copyright (c) 2021 Anthony Emmanuel. The notice is in [`license.txt`](license.txt) and must stay with that code.
+- Evergro's changes and additions are copyright (c) 2026 Evergro Landscapers, all rights reserved. They are not licensed for use or redistribution except by Evergro. See [`LICENSE-EVERGRO.md`](LICENSE-EVERGRO.md).
+
+To tell them apart, use git history after the fork commit `546aa26`: `git log 546aa26..HEAD`. The app declares `MIT AND LicenseRef-Evergro-Proprietary`. The MIT licence allows the upstream code to be combined with proprietary changes if its notice is kept.
+
+This is a plain summary, not legal advice. Ask a lawyer before you rely on it.
