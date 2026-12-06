@@ -214,6 +214,7 @@ frappe_paystack/
 │   ├── change_log/
 │   │   └── v15/
 │   │       ├── v15_10_0.md
+│   │       ├── v15_10_1.md
 │   │       ├── v15_11_0.md
 │   │       ├── v15_5_0.md
 │   │       ├── v15_6_0.md
@@ -330,6 +331,7 @@ frappe_paystack/
 │   │   ├── test_factories.py
 │   │   ├── test_health_cards.py
 │   │   ├── test_invoice_emails.py
+│   │   ├── test_late_fee_amendment.py
 │   │   ├── test_migration.py
 │   │   ├── test_multicurrency.py
 │   │   ├── test_needs_attention.py
@@ -368,6 +370,7 @@ frappe_paystack/
 │   │   ├── customer_kind.py
 │   │   ├── dashboard.py
 │   │   ├── invoice_emails.py
+│   │   ├── late_fee_amendment.py
 │   │   ├── notification_settings.py
 │   │   ├── overdue_collection.py
 │   │   ├── payer_details.py
@@ -449,7 +452,8 @@ frappe_paystack/
 │   ├── 006-consent-and-invoice-emails.md
 │   ├── 007-charge-overdue-with-consent.md
 │   ├── 008-payment-reminders.md
-│   └── 009-dashboard-cards.md
+│   ├── 009-dashboard-cards.md
+│   └── 010-late-fee-amends-the-invoice.md
 ├── .coveragerc
 ├── .dockerignore
 ├── .flake8

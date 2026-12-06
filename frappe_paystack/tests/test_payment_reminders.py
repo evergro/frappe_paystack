@@ -26,8 +26,16 @@ PDF = {"fname": "invoice.pdf", "fcontent": b"%PDF"}
 class ReminderTestCase(InvoiceEmailTestCase):
     """An unpaid invoice of a company that sends reminders."""
 
+    # The third reminder amends an unpaid invoice (spec 010); these tests are about the Dunning that carries the fee
+    # for an invoice that cannot be amended.
+    is_amendment_off = True
+
     def setUp(self) -> None:
         super().setUp()
+        if self.is_amendment_off:
+            amendment = patch.object(reminders, "is_amendable", return_value=False)
+            amendment.start()
+            self.addCleanup(amendment.stop)
         self.set_setting("send_payment_reminders", 1)
         # No card: a reminder is due unless a test gives the customer one.
         patcher = patch.object(reminders, "auto_charge_companies", return_value=[])

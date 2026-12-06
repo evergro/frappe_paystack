@@ -25,6 +25,12 @@ from frappe_paystack.api import make_payment_link
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_emails import customer_email
 from frappe_paystack.utils.customer_kind import is_commercial
+from frappe_paystack.utils.late_fee_amendment import (
+    amend_with_late_fee,
+    get_late_fee_amount,
+    has_late_fee_line,
+    is_amendable,
+)
 from frappe_paystack.utils.notification_settings import INVOICES, is_email_allowed
 from frappe_paystack.utils.overdue_collection import (
     LINK_IN_USE_MINUTES,
@@ -124,6 +130,9 @@ def get_reminders_sent(invoice: str) -> list[Any]:
 
 def get_next_level(doc: Any, settings: Any) -> int | None:
     """Return the reminder level due today for the invoice, or None when none is due."""
+    # An amended invoice already carries the third reminder's fee
+    if has_late_fee_line(doc):
+        return None
     sent = get_reminders_sent(doc.name)
     level = len(sent) + 1
     if level > FEE_LEVEL or (sent and sent[-1] >= getdate(nowdate())):
@@ -267,27 +276,28 @@ def is_reminder_wanted(doc: Any) -> bool:
     )
 
 
-def get_pay_url(doc: Any, dunning: Any) -> str | None:
-    """Return the checkout link for the Dunning, or None for a customer who pays by EFT."""
+def get_pay_url(doc: Any, target: Any) -> str | None:
+    """Return the checkout link for the Dunning or amended invoice, or None for a customer who pays by EFT."""
     if is_commercial(doc.customer, doc.company):
         return None
-    return make_payment_link(dunning)
+    return make_payment_link(target)
 
 
 def render_reminder(
     doc: Any, dunning: Any, level: int, settings: Any, pay_url: str | None
 ) -> str:
-    """Render the reminder for the invoice at this level."""
+    """Render the reminder at this level. Without a Dunning the fee is the invoice's own line."""
     context = {
         "doc": doc,
         "level": level,
         "overdue_days": date_diff(nowdate(), doc.due_date),
-        "fee": flt(dunning.dunning_fee),
+        "fee": flt(dunning.dunning_fee) if dunning else get_late_fee_amount(doc),
         "fee_percent": f"{flt(settings.late_fee_percent):g}",
         "fee_days": settings.get(LEVEL_DAY_FIELDS[FEE_LEVEL - 1]),
         "pause_days": settings.service_pause_days,
-        "payable_amount": flt(dunning.grand_total),
+        "payable_amount": flt(dunning.grand_total) if dunning else flt(doc.outstanding_amount),
         "pay_url": pay_url,
+        "replaces": doc.amended_from if dunning is None else None,
     }
     return frappe.render_template(
         TEMPLATE, context
@@ -297,16 +307,17 @@ def render_reminder(
 def send_reminder(
     doc: Any, dunning: Any, level: int, settings: Any, recipient: str
 ) -> None:
-    """Email the reminder with the invoice PDF."""
+    """Email the reminder with the invoice PDF. The link pays the Dunning, or the amended invoice itself."""
+    target = dunning or doc
     frappe.sendmail(
         recipients=recipient,
         subject=_(SUBJECTS[level]).format(doc.name, doc.company),
         message=render_reminder(
-            doc, dunning, level, settings, get_pay_url(doc, dunning)
+            doc, dunning, level, settings, get_pay_url(doc, target)
         ),
         attachments=[frappe.attach_print(doc.doctype, doc.name, file_name=doc.name)],
-        reference_doctype=DUNNING,
-        reference_name=dunning.name,
+        reference_doctype=target.doctype,
+        reference_name=target.name,
     )
 
 
@@ -355,12 +366,23 @@ def remind_invoice(invoice: str, settings: Any) -> str | None:
     if not recipient:
         return None
 
+    if level == FEE_LEVEL and is_amendable(doc):
+        return remind_with_amendment(doc, settings, recipient)
     dunning = create_dunning(doc, level, settings)
     close_earlier_links(doc.name, dunning.name)
     # A customer who switched reminders off still owes the late fee, so the Dunning is raised and not emailed.
     if is_email_allowed(doc.customer, INVOICES):
         send_reminder(doc, dunning, level, settings, recipient)
     return dunning.name
+
+
+def remind_with_amendment(doc: Any, settings: Any, recipient: str) -> str:
+    """The third reminder of an unpaid invoice: amend it with the fee, then tell the customer."""
+    amended = amend_with_late_fee(doc, settings.late_fee_percent)
+    # A customer who switched reminders off still owes the fee, so the invoice is amended and not emailed.
+    if is_email_allowed(amended.customer, INVOICES):
+        send_reminder(amended, None, FEE_LEVEL, settings, recipient)
+    return amended.name
 
 
 def send_payment_reminders() -> None:

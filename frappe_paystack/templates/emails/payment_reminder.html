@@ -2,7 +2,8 @@
    EVERGRO - PAYMENT REMINDER EMAIL (spec 008)
    Context: doc (the overdue Sales Invoice), level (1, 2 or 3), overdue_days, fee (the late fee
    on this reminder, 0 for the first two), fee_percent, pause_days, payable_amount (the Dunning
-   total: the invoice balance plus the fee) and pay_url (empty for a customer who pays by EFT).
+   total: the invoice balance plus the fee) and pay_url (empty for a customer who pays by EFT), replaces (the invoice an amended
+   invoice replaces: the fee is then a line of the invoice and payable_amount is its total).
    ===================================================================== #}
 {% extends "frappe_paystack/templates/emails/invoice_layout.html" %}
 
@@ -15,6 +16,9 @@
 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your invoice below is now {{ overdue_days }} days overdue. Please pay it as soon as you can. A {{ fee_percent }}% late fee is added to an invoice that is still unpaid {{ fee_days }} days after its due date.</p>
 {% else %}
 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your invoice below is now {{ overdue_days }} days overdue, so a late fee of {{ fee_percent }}% has been added. Please pay today. Our service pauses when an invoice is {{ pause_days }} days overdue.</p>
+{% if replaces %}
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">This invoice, {{ doc.name }}, replaces {{ replaces }}. Please pay this one.</p>
+{% endif %}
 {% endif %}
 {% endblock %}
 
