@@ -6,11 +6,11 @@ This file tells you how to write the docs for this app. Agents: read it before y
 
 | File | Kind | What goes in it |
 | :--- | :--- | :--- |
-| `README.md` | Reference | Install, configure, every way to take payment, what happens after, refunds, payouts, reports, security, development, troubleshooting. It came from upstream. It links to the guides |
+| `README.md` | Overview | Pitch, features with screenshots, install, settings table, contributing, license. Keep it under about 200 lines. Long reference moved to `docs/reference/` |
 | `ARCHITECTURE.md` | Concept | How the app is built, for a developer |
 | `specs/` | Plans | One feature each. Not user docs |
 | `frappe_paystack/change_log/` | Reference | One line per change a user sees |
-| `docs/` | Guides | `docs/index.md` lists them. `docs/guides/` has one task each: what it is for, where to find it in Desk, the steps, what the customer sees, what can go wrong. When a `README.md` section outgrows a screen, move it to `docs/<folder>/<page>.md` with the folders below and link it from `README.md` |
+| `docs/` | Guides | `docs/index.md` lists them. `docs/guides/` has one task each: what it is for, where to find it in Desk, the steps, what the customer sees, what can go wrong. When a section outgrows a screen, move it to `docs/<folder>/<page>.md` with the folders below and link it from `README.md` |
 
 `docs/` uses the same folders as our other apps: `docs/introduction/` (concepts), `docs/guides/` (one task each), `docs/development/`, `docs/reference/` (API, doctypes, settings) and `docs/images/<folder>/`.
 

@@ -136,6 +136,8 @@ frappe_paystack/
 │   ├── run-security-job.sh
 │   └── run-server-job.sh
 ├── docs/
+│   ├── development/
+│   │   └── testing.md
 │   ├── guides/
 │   │   ├── auto-charge-on-the-due-date.md
 │   │   ├── clean-up-unpaid-payment-links.md
@@ -209,6 +211,13 @@ frappe_paystack/
 │   │       ├── subscription-status-comment-light.webp
 │   │       ├── subscription-unpaid-dark.webp
 │   │       └── subscription-unpaid-light.webp
+│   ├── reference/
+│   │   ├── after-payment-and-refunds.md
+│   │   ├── customer-emails.md
+│   │   ├── reports-and-monitoring.md
+│   │   ├── security-and-troubleshooting.md
+│   │   ├── settings-and-webhook.md
+│   │   └── taking-payment.md
 │   └── index.md
 ├── frappe_paystack/
 │   ├── change_log/
