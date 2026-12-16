@@ -29,7 +29,7 @@ class TestOverdueCollection(InvoiceEmailTestCase):
     def run_job(self) -> list:
         with patch.object(overdue, "auto_charge_companies", return_value=[TEST_COMPANY]), patch(
             CHARGE, return_value="LOG"
-        ) as charge, patch("frappe.sendmail") as mail, patch(
+        ) as charge, patch("frappe_paystack.utils.overdue_collection.send_recorded_email") as mail, patch(
             "frappe.attach_print", return_value={}
         ):
             self.charge, self.mail = charge, mail

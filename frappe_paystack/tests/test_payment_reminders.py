@@ -18,7 +18,7 @@ from frappe_paystack.tests.test_invoice_emails import InvoiceEmailTestCase
 from frappe_paystack.utils import payment_reminders as reminders
 
 INVOICE_AMOUNT = 1000.0
-MAIL = "frappe_paystack.utils.payment_reminders.frappe.sendmail"
+MAIL = "frappe_paystack.utils.payment_reminders.send_recorded_email"
 ATTACH_PRINT = "frappe_paystack.utils.payment_reminders.frappe.attach_print"
 PDF = {"fname": "invoice.pdf", "fcontent": b"%PDF"}
 

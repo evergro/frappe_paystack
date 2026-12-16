@@ -57,7 +57,7 @@ def get_backgrounds_without_gradient(html: str) -> list[str]:
 
 
 AUTHORIZATION_CODE = "AUTH_secret_code_9876"
-SENDMAIL = "frappe_paystack.utils.invoice_emails.frappe.sendmail"
+SENDMAIL = "frappe_paystack.utils.invoice_emails.send_recorded_email"
 ATTACH_PRINT = "frappe_paystack.utils.invoice_emails.frappe.attach_print"
 PDF = {"fname": "invoice.pdf", "fcontent": b"%PDF"}
 

@@ -24,6 +24,7 @@ from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization imp
 )
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_kind import is_commercial
+from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
     COLLECTION_LIMIT,
@@ -134,7 +135,7 @@ def send_overdue_notice(doc: Any, card: str) -> None:
         doc.add_comment("Comment", _("No card notice sent: the customer has no email address."))
         return
 
-    frappe.sendmail(
+    send_recorded_email(
         recipients=recipient,
         subject=NOTICE_SUBJECT.format(doc.name),
         message=render_overdue_notice(doc, card, charge_date=add_days(nowdate(), 1)),
