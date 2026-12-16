@@ -47,14 +47,15 @@ def logs_by_customer() -> dict:
 
 def consenting_log(logs: list) -> dict | None:
     """
-    Return the log that proves the customer agreed, or None.
+    Return the newest log if it proves the customer agreed, or None.
 
-    A customer who saved a card without consent as well cannot be told apart
-    card by card, so no card of theirs is consented.
+    The customer's active card is the one saved by their latest payment, and that
+    payment's tick is what they agreed to. An older log without a tick must not
+    outvote it.
     """
-    if not all(log.recurring_consent for log in logs):
-        return None
-    return logs[0] if logs else None
+    if logs and logs[0].recurring_consent:
+        return logs[0]
+    return None
 
 
 def backfill_consent() -> dict:
@@ -69,11 +70,11 @@ def backfill_consent() -> dict:
         source = consenting_log(logs)
         cards = frappe.get_all(
             AUTHORIZATION_DOCTYPE,
-            filters={"customer": customer, "recurring_consent": 0},
+            filters={"customer": customer, "recurring_consent": 0, "active": 1},
             pluck="name",
         )
         if not source:
-            left += len(cards) if any(log.recurring_consent for log in logs) else 0
+            left += len(cards)
             continue
         for card in cards:
             frappe.db.set_value(
