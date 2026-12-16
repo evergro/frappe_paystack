@@ -21,10 +21,10 @@ def is_email_allowed(customer: str | None, kind: str) -> bool:
     return bool(frappe.get_attr(PORTAL_HELPER)(customer, EMAIL, kind))
 
 
-def flag_receipt_opt_out(doc, method: str | None = None) -> None:
-    """Mark a Payment Entry whose customer turned invoice emails off.
+def clear_receipt_email_for_opt_out(doc, method: str | None = None) -> None:
+    """Blank the receipt recipient of a Payment Entry whose customer turned invoice emails off.
 
-    The receipt Notification's condition sees only the document, so it reads this flag.
+    The receipt Notification's condition sees only the document, so the opt-out is the missing recipient.
     """
     if doc.get("party_type") == "Customer" and not is_email_allowed(doc.get("party"), INVOICES):
-        doc.flags.is_receipt_opted_out = True
+        doc.contact_email = None

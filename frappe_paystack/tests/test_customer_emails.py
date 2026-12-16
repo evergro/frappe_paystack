@@ -7,6 +7,8 @@ from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_ent
 
 from frappe_paystack.setup import (
     ERPNEXT_DEFAULT_MESSAGE,
+    RECEIPT_CONDITION,
+    RECEIPT_FLAG_CLAUSE,
     RECEIPT_NOTIFICATION,
     default_payment_request_message,
     ensure_message_fields_keep_jinja,
@@ -490,12 +492,17 @@ class TestPaymentReceipt(PaystackTestCase):
         self.addCleanup(SalesInvoiceFactory.cleanup, self.invoice)
         self.assertEqual(len(self.receipts_for(self.deposit("EFT"))), 1)
 
-    def test_setup_adds_the_clause_only_to_the_shipped_condition(self):
+    def test_setup_removes_the_flag_clause_only_from_the_shipped_condition(self):
         original = frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition")
         # Sending a receipt commits, so a changed condition would outlive the test; put it back.
         self.addCleanup(self.restore_condition, original)
+        frappe.db.set_value(
+            "Notification", RECEIPT_NOTIFICATION, "condition", RECEIPT_CONDITION + RECEIPT_FLAG_CLAUSE
+        )
         ensure_receipt_obeys_notification_settings()
-        self.assertIn("is_receipt_opted_out", frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition"))
+        condition = frappe.db.get_value("Notification", RECEIPT_NOTIFICATION, "condition")
+        # Frappe 15.130 refuses a condition that uses a document's flags; this dev site may run an older Frappe
+        self.assertEqual(condition, RECEIPT_CONDITION)
 
         frappe.db.set_value("Notification", RECEIPT_NOTIFICATION, "condition", "doc.mode_of_payment == 'EFT'")
         ensure_receipt_obeys_notification_settings()
