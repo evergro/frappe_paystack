@@ -466,6 +466,24 @@ class TestPaymentUrlIsIdempotent(PaystackTestCase):
             self.addCleanup(cleanup_doc, "Paystack Payment Log", log)
         self.assertEqual(len(logs), 1)
 
+    def test_a_leftover_log_of_another_document_is_not_reused(self) -> None:
+        """A log kept under a request name the series hands out again does not hijack the new request."""
+        invoice = SalesInvoiceFactory.create(rate=1000)
+        self.addCleanup(SalesInvoiceFactory.cleanup, invoice)
+        pr_name = self.build_payment_request(invoice)
+        other_invoice = SalesInvoiceFactory.create(rate=1000)
+        self.addCleanup(SalesInvoiceFactory.cleanup, other_invoice)
+        leftover = PaymentLogFactory.create(status="Pending", amount=1000, linked_docname=other_invoice)
+        self.addCleanup(cleanup_doc, "Paystack Payment Log", leftover)
+        frappe.db.set_value("Paystack Payment Log", leftover, "payment_request", pr_name)
+
+        url = self.request_url(pr_name, invoice)
+        reference = url.rstrip("/").split("/")[-1]
+        self.addCleanup(cleanup_doc, "Paystack Payment Log", reference)
+
+        self.assertNotEqual(reference, leftover)
+        self.assertEqual(frappe.db.get_value("Paystack Payment Log", reference, "linked_docname"), invoice)
+
     def test_the_link_resolves_to_a_real_log(self) -> None:
         """The redirect URL names a Payment Log that exists."""
         invoice = SalesInvoiceFactory.create(rate=1000)

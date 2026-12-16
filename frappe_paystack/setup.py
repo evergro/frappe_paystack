@@ -178,6 +178,20 @@ def ensure_email_payment_type() -> None:
     frappe.clear_cache(doctype="Mode of Payment")
 
 
+def ensure_pos_request_for_payment_field() -> None:
+    """Add the button POS Invoice's script listens for, which ERPNext 15.128 no longer ships and POS Settings refuses to list without."""
+    create_custom_field(
+        "POS Invoice",
+        {
+            "fieldname": "request_for_payment",
+            "label": "Request for Payment",
+            "fieldtype": "Button",
+            "insert_after": "contact_mobile",
+        },
+        ignore_validate=True,
+    )
+
+
 def ensure_pos_contact_email_field() -> None:
     """Add the contact_email field POS Invoice holds a one-off address in."""
     create_custom_field(
@@ -262,6 +276,7 @@ def ensure_pos_invoice_fields() -> None:
     POS renders invoice_fields in table order, so the table is rewritten with
     these fields first and the site's own rows after them.
     """
+    ensure_pos_request_for_payment_field()
     settings = frappe.get_single("POS Settings")
     ours = [field["fieldname"] for field in POS_INVOICE_FIELDS]
 

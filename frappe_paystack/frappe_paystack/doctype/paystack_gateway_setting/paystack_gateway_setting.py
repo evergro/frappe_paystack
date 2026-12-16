@@ -183,11 +183,17 @@ class PaystackGatewaySetting(Document):
                 ["reference_doctype", "reference_name"],
             )
 
-        # ERPNext asks for the URL twice per checkout; the open log is reused.
+        # ERPNext asks for the URL twice per checkout; the open log is reused. A log kept through a rolled
+        # back request may carry a name the series hands out again, so it must bill the same document.
         if payment_request:
             existing = frappe.db.get_value(
                 "Paystack Payment Log",
-                {"payment_request": payment_request, "status": "Pending"},
+                {
+                    "payment_request": payment_request,
+                    "status": "Pending",
+                    "linked_doctype": reference_doctype,
+                    "linked_docname": reference_docname,
+                },
                 "name",
             )
             if existing:

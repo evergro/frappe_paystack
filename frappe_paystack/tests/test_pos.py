@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.integrations.utils import create_request_log
+from frappe.utils import fmt_money
 
 from frappe_paystack.api import notify_pos_payment
 from frappe_paystack.frappe_paystack.doctype.paystack_payment_log.paystack_payment_log import (
@@ -552,7 +553,7 @@ class TestRenderEmail(PosInvoiceTestCase):
         html = render_email(self.invoice, 1000, "https://example.com/pay/LOG-1")
 
         self.assertIn("https://example.com/pay/LOG-1", html)
-        self.assertIn("1,000", html)
+        self.assertIn(fmt_money(1000, currency=self.invoice.currency), html)
 
     def test_items_are_listed(self) -> None:
         """Each item line and the invoice name appear in the email."""
