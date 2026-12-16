@@ -19,6 +19,7 @@ from frappe_paystack.utils.customer_emails import (
     get_email_kind,
     get_subject,
 )
+from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.subscription import COLLECTION_HOUR, collectable_card
 
 TEMPLATE_FOLDER = "frappe_paystack/templates/emails"
@@ -93,7 +94,7 @@ def send_invoice_notice(doctype: str, name: str) -> None:
             doc.add_comment("Comment", _("No invoice email sent: the customer has no email address."))
             return
 
-        frappe.sendmail(
+        send_recorded_email(
             recipients=recipient,
             subject=get_subject(doc),
             message=render_invoice_email(doc, kind),

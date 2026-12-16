@@ -568,7 +568,7 @@ class TestSendPosPaymentLink(PosInvoiceTestCase):
 
     def send(self, email: str = "till@example.com") -> tuple:
         """Send a link with the mailer and the realtime channel stubbed out."""
-        with patch("frappe.sendmail") as sendmail:
+        with patch("frappe_paystack.utils.pos_payment.send_recorded_email") as sendmail:
             with patch("frappe.publish_realtime") as publish:
                 result = send_pos_payment_link(self.invoice.name, email)
 
@@ -646,7 +646,7 @@ class TestSendPosPaymentLinkPermission(PosInvoiceTestCase):
         self.addCleanup(frappe.set_user, "Administrator")
         frappe.set_user(email)
 
-        with patch("frappe.sendmail") as sendmail:
+        with patch("frappe_paystack.utils.pos_payment.send_recorded_email") as sendmail:
             with self.assertRaises(frappe.PermissionError):
                 send_pos_payment_link(self.invoice.name)
 

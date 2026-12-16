@@ -9,6 +9,7 @@ from frappe import _
 from frappe.utils import flt, get_url
 
 from frappe_paystack.utils import resolve_paystack_settings
+from frappe_paystack.utils.recorded_email import send_recorded_email
 
 MODE_OF_PAYMENT = "Paystack"
 GATEWAY_TYPES = ("Phone", "Email")
@@ -80,7 +81,7 @@ def send_pos_payment_link(pos_invoice: str, email: str = "") -> dict:
     log = build_payment_log(invoice, amount)
     url = get_url(f"/paystack-checkout/{log.name}")
 
-    frappe.sendmail(
+    send_recorded_email(
         recipients=[address],
         subject=_("Payment link for {0}").format(invoice.name),
         message=render_email(invoice, amount, url),
