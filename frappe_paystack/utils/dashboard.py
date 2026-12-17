@@ -10,14 +10,16 @@ from typing import Any
 import frappe
 from frappe import _
 from frappe.query_builder import DocType
-from frappe.query_builder.functions import Max
-from frappe.utils import add_days, add_months, date_diff, flt, get_first_day, getdate, nowdate
+from frappe.utils import (
+    add_days,
+    date_diff,
+    flt,
+    getdate,
+    nowdate,
+)
 from frappe.utils.data import get_timespan_date_range
 
 from frappe_paystack.api import REFUND_ROLES, check_gateway_role
-from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization import (
-    paystack_customer_authorization as authorizations,
-)
 from frappe_paystack.utils.subscription import (
     PAYMENT_LOG,
     SALES_INVOICE,
@@ -28,17 +30,25 @@ from frappe_paystack.utils.subscription import (
 DASHBOARD_ROLES = REFUND_ROLES
 
 # Payment Log statuses that mean the money was captured (setup.CAPTURED_STATUSES, kept in step).
-CAPTURED_STATUSES = ("Processed", "Needs Attention", "Completed", "Partially Refunded", "Refunded")
+CAPTURED_STATUSES = (
+    "Processed",
+    "Needs Attention",
+    "Completed",
+    "Partially Refunded",
+    "Refunded",
+)
 
 SAVED_CARD = "Saved card"
 PAYMENT_LINK = "Payment link"
 CARD_CHECK = "Card check"
 PAYMENT_METHODS = (SAVED_CARD, PAYMENT_LINK, CARD_CHECK)
-COLLECTION_PERIODS = {"today": "Today", "this week": "This week", "this month": "This month"}
+COLLECTION_PERIODS = {
+    "today": "Today",
+    "this week": "This week",
+    "this month": "This month",
+}
 
 AGE_BUCKETS = (("0–30 days", 1, 30), ("31–60 days", 31, 60), ("61+ days", 61, None))
-REMINDER_LEVELS = (1, 2, 3)
-LINK_MONTHS = 6
 RECENT_LOGIN_DAYS = 30
 
 ENDED_SUBSCRIPTION_STATUSES = ("Cancelled", "Completed")
@@ -52,11 +62,12 @@ def check_dashboard_role() -> None:
     check_gateway_role(_("Only an Accounts Manager or a System Manager can read the Paystack Dashboard."))
 
 
-def make_card(value: float, fieldtype: str = "Int", route: list | None = None) -> dict:
+def make_card(value: float, fieldtype: str = "Int", route: list | None = None, route_options=None) -> dict:
     """Return what a Custom Number Card renders, with the list it opens when clicked."""
     card = {"value": value, "fieldtype": fieldtype}
     if route:
         card["route"] = route
+        card["route_options"] = route_options or {}
     return card
 
 
@@ -82,7 +93,10 @@ def get_collected_by_method(timespan: str) -> dict:
     start, end = get_timespan_date_range(timespan)
     rows = frappe.get_all(
         PAYMENT_LOG,
-        filters={"status": ["in", CAPTURED_STATUSES], "payment_date": ["between", [start, end]]},
+        filters={
+            "status": ["in", CAPTURED_STATUSES],
+            "payment_date": ["between", [start, end]],
+        },
         fields=["amount_paid", "customer_authorization", "linked_doctype"],
         order_by=None,
     )
@@ -116,7 +130,12 @@ def get_overdue_by_age(today: str | None = None) -> dict:
     today = getdate(today or nowdate())
     rows = frappe.get_all(
         SALES_INVOICE,
-        filters={"docstatus": 1, "is_return": 0, "outstanding_amount": [">", 0], "due_date": ["<", today]},
+        filters={
+            "docstatus": 1,
+            "is_return": 0,
+            "outstanding_amount": [">", 0],
+            "due_date": ["<", today],
+        },
         fields=["due_date", "outstanding_amount"],
         order_by=None,
     )
@@ -124,13 +143,6 @@ def get_overdue_by_age(today: str | None = None) -> dict:
     for row in rows:
         totals[get_age_bucket(date_diff(today, row.due_date))] += flt(row.outstanding_amount)
     return totals
-
-
-@frappe.whitelist()
-def get_overdue_card(**kwargs) -> dict:
-    """Card: what overdue invoices still owe, the sum of the overdue-by-age chart."""
-    check_dashboard_role()
-    return make_card(sum(get_overdue_by_age().values()), "Currency", route=["List", SALES_INVOICE])
 
 
 @frappe.whitelist()
@@ -145,7 +157,10 @@ def get_subscribers() -> set:
     """Return (customer, company) for every customer with a Subscription that has not ended."""
     rows = frappe.get_all(
         "Subscription",
-        filters={"party_type": "Customer", "status": ["not in", ENDED_SUBSCRIPTION_STATUSES]},
+        filters={
+            "party_type": "Customer",
+            "status": ["not in", ENDED_SUBSCRIPTION_STATUSES],
+        },
         fields=["party", "company"],
         order_by=None,
     )
@@ -171,145 +186,6 @@ def get_auto_charge_chart(**kwargs) -> dict:
     check_dashboard_role()
     split = get_auto_charge_split()
     return make_chart(list(split), {"Subscribers": list(split.values())})
-
-
-def count_consented_cards() -> int:
-    """Return how many saved cards can be charged with nobody present: usable and with recurring consent."""
-    names = frappe.get_all(
-        authorizations.AUTHORIZATION_DOCTYPE,
-        filters={"active": 1, "reusable": 1, "recurring_consent": 1},
-        pluck="name",
-        order_by=None,
-    )
-    return sum(
-        1
-        for name in names
-        if not frappe.get_cached_doc(authorizations.AUTHORIZATION_DOCTYPE, name).has_expired()
-    )
-
-
-@frappe.whitelist()
-def get_consented_cards_card(**kwargs) -> dict:
-    """Card: saved cards with recurring consent that can still be charged."""
-    check_dashboard_role()
-    return make_card(count_consented_cards(), route=["List", authorizations.AUTHORIZATION_DOCTYPE])
-
-
-def get_open_dunnings_by_level() -> dict:
-    """Return how many submitted, unresolved Dunnings sit at each reminder level."""
-    dunning = DocType("Dunning")
-    row = DocType("Overdue Payment")
-    rows = (
-        frappe.qb.from_(dunning)
-        .join(row)
-        .on((row.parent == dunning.name) & (row.parenttype == "Dunning"))
-        .select(dunning.name, Max(row.dunning_level).as_("level"))
-        .where((dunning.docstatus == 1) & (dunning.status == "Unresolved"))
-        .groupby(dunning.name)
-    ).run(as_dict=True)
-
-    counts = dict.fromkeys(REMINDER_LEVELS, 0)
-    for found in rows:
-        level = min(max(int(found.level or 1), REMINDER_LEVELS[0]), REMINDER_LEVELS[-1])
-        counts[level] += 1
-    return counts
-
-
-@frappe.whitelist()
-def get_open_dunnings_chart(**kwargs) -> dict:
-    """Chart: open reminders by level."""
-    check_dashboard_role()
-    counts = get_open_dunnings_by_level()
-    labels = [_("Level {0}").format(level) for level in counts]
-    return make_chart(labels, {"Open reminders": list(counts.values())})
-
-
-def get_late_fees_collected() -> float:
-    """Return the late fees collected: the Dunning deductions on submitted receipts, as ERPNext books them."""
-    deduction = DocType("Payment Entry Deduction")
-    entry = DocType("Payment Entry")
-    dunning = DocType("Dunning")
-    paid = (
-        frappe.qb.from_(deduction)
-        .join(entry)
-        .on(entry.name == deduction.parent)
-        .join(dunning)
-        .on(dunning.name == deduction.dunning)
-        .select(deduction.amount)
-        .where(
-            (entry.docstatus == 1)
-            & (entry.payment_type == "Receive")
-            & (deduction.account == dunning.income_account)
-            & (deduction.amount < 0)
-        )
-    ).run(pluck=True)
-    return -sum(flt(amount) for amount in paid)
-
-
-@frappe.whitelist()
-def get_late_fees_collected_card(**kwargs) -> dict:
-    """Card: late fees customers have paid."""
-    check_dashboard_role()
-    return make_card(get_late_fees_collected(), "Currency", route=["List", "Payment Entry"])
-
-
-def get_saved_card_requests() -> set:
-    """Return the Payment Requests a saved card was charged on, which no customer was sent."""
-    return set(
-        frappe.get_all(
-            PAYMENT_LOG,
-            filters={"customer_authorization": ["is", "set"], "payment_request": ["is", "set"]},
-            pluck="payment_request",
-            order_by=None,
-        )
-    )
-
-
-def get_links_sent_vs_paid(months: int = LINK_MONTHS, today: str | None = None) -> dict:
-    """
-    Return, for each of the last months, the Paystack payment links made and how many of them are paid.
-
-    By creation: ERPNext leaves the request's transaction date empty.
-    """
-    first_month = get_first_day(add_months(getdate(today or nowdate()), 1 - months))
-    rows = frappe.get_all(
-        "Payment Request",
-        filters={
-            "payment_gateway": "Paystack",
-            "docstatus": [">", 0],
-            "creation": [">=", first_month],
-        },
-        fields=["name", "creation", "status"],
-        order_by=None,
-    )
-    saved_card_requests = get_saved_card_requests()
-    months_shown = [add_months(first_month, offset) for offset in range(months)]
-    sent = dict.fromkeys(months_shown, 0)
-    paid = dict.fromkeys(months_shown, 0)
-    for row in rows:
-        month = get_first_day(row.creation)
-        if month in sent and row.name not in saved_card_requests:
-            sent[month] += 1
-            paid[month] += row.status == "Paid"
-    return {
-        "labels": [month.strftime("%b") for month in months_shown],
-        "sent": list(sent.values()),
-        "paid": list(paid.values()),
-    }
-
-
-@frappe.whitelist()
-def get_links_sent_vs_paid_chart(**kwargs) -> dict:
-    """Chart: payment links emailed against links paid, by month."""
-    check_dashboard_role()
-    links = get_links_sent_vs_paid()
-    return {
-        "labels": links["labels"],
-        "datasets": [
-            {"name": _("Sent"), "values": links["sent"]},
-            {"name": _("Paid"), "values": links["paid"]},
-        ],
-    }
 
 
 def get_portal_customers(logged_in_since: str | None = None) -> set:
@@ -340,11 +216,21 @@ def get_portal_customers(logged_in_since: str | None = None) -> set:
     return set(query.run(pluck=True))
 
 
+def make_portal_card(customers: set) -> dict:
+    """Return a card that opens the Customer list narrowed to exactly the customers it counts."""
+    # A customer's login lives in Contact and User, so no Customer filter can say it; the names can.
+    return make_card(
+        len(customers),
+        route=["List", "Customer"],
+        route_options={"name": ["in", sorted(customers)]},
+    )
+
+
 @frappe.whitelist()
 def get_portal_customers_card(**kwargs) -> dict:
     """Card: customers who can log in to the portal."""
     check_dashboard_role()
-    return make_card(len(get_portal_customers()), route=["List", "Customer"])
+    return make_portal_card(get_portal_customers())
 
 
 @frappe.whitelist()
@@ -352,7 +238,7 @@ def get_recent_portal_logins_card(**kwargs) -> dict:
     """Card: customers who logged in to the portal in the last 30 days."""
     check_dashboard_role()
     since = add_days(nowdate(), -RECENT_LOGIN_DAYS)
-    return make_card(len(get_portal_customers(logged_in_since=since)), route=["List", "User"])
+    return make_portal_card(get_portal_customers(logged_in_since=since))
 
 
 def has_referrals() -> bool:
