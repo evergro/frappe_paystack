@@ -1162,7 +1162,7 @@ class TestRefundReceiptEmail(PaystackTestCase):
 
         mock_enqueue.assert_not_called()
 
-    def test_receipt_is_queued_with_the_printed_attachment(self) -> None:
+    def test_receipt_is_queued_as_a_recorded_email_with_the_printed_attachment(self) -> None:
         """A completed refund queues a receipt to the customer with a printout."""
         self.set_customer_email(RECEIPT_EMAIL)
         doc = self.completed_refund_log()
@@ -1172,6 +1172,8 @@ class TestRefundReceiptEmail(PaystackTestCase):
                 doc.send_refund_receipt_email()
 
         kwargs = mock_enqueue.call_args.kwargs
+        # The Communication on the Refund Log, not a bare queued mail
+        self.assertEqual(mock_enqueue.call_args.args[0].__name__, "send_recorded_email")
         self.assertEqual(kwargs["recipients"], [RECEIPT_EMAIL])
         self.assertIn(doc.name, kwargs["subject"])
         self.assertEqual(kwargs["reference_doctype"], REFUND_LOG)

@@ -426,13 +426,15 @@ def ensure_receipt_notification() -> None:
         {
             "doctype": "Notification",
             "name": RECEIPT_NOTIFICATION,
-            "subject": "Payment Received ✅ Thank You | {{ doc.name }}",
+            "subject": "Payment Received, Thank You | {{ doc.name }}",
             "document_type": "Payment Entry",
             "event": "Submit",
             "channel": "Email",
             "enabled": 0,
             "message_type": "HTML",
             "message": frappe.read_file(path),
+            # The receipt keeps its PDF (spec 061 Decision 35)
+            "attach_print": 1,
             "condition": RECEIPT_CONDITION,
             "recipients": [{"receiver_by_document_field": "contact_email"}],
         }

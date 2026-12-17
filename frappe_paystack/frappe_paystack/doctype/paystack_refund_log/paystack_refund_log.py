@@ -17,6 +17,7 @@ from frappe_paystack.utils import (
     party_account_rate,
     record_failure,
 )
+from frappe_paystack.utils.recorded_email import send_recorded_email
 
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
@@ -209,8 +210,9 @@ class PaystackRefundLog(Document):
             return
 
         try:
+            # A Communication on the Refund Log, like every other email to a customer
             frappe.enqueue(
-                frappe.sendmail,
+                send_recorded_email,
                 queue="short",
                 timeout=300,
                 recipients=[recipient],

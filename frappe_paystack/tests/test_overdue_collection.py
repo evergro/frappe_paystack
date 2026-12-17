@@ -61,6 +61,9 @@ class TestOverdueCollection(InvoiceEmailTestCase):
         self.assertEqual(self.mail.call_count, 1)
         self.assertIn("overdue", self.mail.call_args.kwargs["message"])
         self.assertIn(self.invoice, self.mail.call_args.kwargs["subject"])
+        # A notice carries no PDF (spec 061 Decision 35)
+        self.assertIsNone(self.mail.call_args.kwargs.get("attachments"))
+        self.assertNotIn("attached to this email", self.mail.call_args.kwargs["message"])
 
     def test_a_later_run_charges_the_card(self):
         card = self.give_covering_card()

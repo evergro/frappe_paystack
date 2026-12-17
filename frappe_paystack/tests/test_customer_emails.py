@@ -524,7 +524,7 @@ class TestPaymentReceipt(PaystackTestCase):
 
                 [receipt] = self.receipts_for(entry)
                 self.assertEqual(
-                    receipt.subject, f"Payment Received ✅ Thank You | {entry}"
+                    receipt.subject, f"Payment Received, Thank You | {entry}"
                 )
                 self.assertIn(CUSTOMER_EMAIL, receipt.recipients)
                 self.assertIn(self.invoice, receipt.content)

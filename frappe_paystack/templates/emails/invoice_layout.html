@@ -40,7 +40,7 @@
             <!-- TITLE + INTRO -->
             <tr>
               <td style="padding: 35px 40px 20px 40px; text-align: left;">
-                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">{% block title %}Invoice &#128196;{% endblock %}</h1>
+                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">{% block title %}Invoice {% endblock %}</h1>
                 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Dear {{ doc.customer_name }},</p>
                 {% block intro %}{% endblock %}
               </td>
@@ -125,6 +125,8 @@
 
             {% block notice %}{% endblock %}
 
+            {# Only an email that carries the PDF says so: a reminder or a notice has none (spec 061) #}
+            {% if has_pdf %}
             <!-- PDF NOTE -->
             <tr>
               <td style="padding: 0 40px 25px 40px;">
@@ -132,13 +134,14 @@
                   <tbody>
                     <tr>
                       <td style="background-color: #e8f5e9; background-image: linear-gradient(#e8f5e9, #e8f5e9); border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
-                        <p style="color: #2e7d32; font-size: 14px; margin: 0;"><strong>&#128206; Your detailed invoice is attached to this email as a PDF</strong></p>
+                        <p style="color: #2e7d32; font-size: 14px; margin: 0;"><strong>Your detailed invoice is attached to this email as a PDF</strong></p>
                       </td>
                     </tr>
                   </tbody>
                 </table>
               </td>
             </tr>
+            {% endif %}
 
             <tr>
               <td style="padding: 0 40px;"><hr style="border: none; border-top: 1px solid #e0e0e0; margin: 0;" /></td>
@@ -178,7 +181,7 @@
 
             <tr>
               <td style="padding: 10px 40px 0px 40px; text-align: left;">
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0;">Thank you for your continued trust in Evergro Landscapers. We appreciate your business! &#127793;</p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0;">Thank you for your continued trust in Evergro Landscapers. We appreciate your business! </p>
               </td>
             </tr>
           </tbody>
