@@ -59,11 +59,15 @@ LATER_PATCHES = (
     "frappe_paystack.patches.v15_0.set_payment_request_message",
     "frappe_paystack.patches.v15_0.create_receipt_notification",
     "frappe_paystack.patches.v15_0.backfill_authorization_consent",
+    "frappe_paystack.patches.v15_0.show_payment_message_in_code_editor",
+    "frappe_paystack.patches.v15_0.receipt_obeys_notification_settings",
+    "frappe_paystack.patches.v15_0.receipt_condition_without_flags",
+    "frappe_paystack.patches.v15_0.backfill_authorization_consent_from_newest_log",
+    "frappe_paystack.patches.v15_0.remove_emoji_from_receipt_subject",
 )
 
-# How many Sales Order names to walk when looking for an unreferenced one.
-ORDER_ATTEMPTS = 5
-
+# The scheduled jobs written after the package move, which no former path names.
+LATER_JOBS = ("frappe_paystack.utils.stale_links.remove_all_unpaid_links",)
 
 def scheduled_methods() -> list:
     """Return every job path scheduler_events registers, cron entries included."""
@@ -100,25 +104,14 @@ class BackfillTestCase(PaystackTestCase):
         """Create a submitted Sales Order nothing already bills.
 
         Names are handed out again once a test rolls back, so one can arrive
-        carrying an earlier test's committed log or request.
+        carrying an earlier test's committed log or request. Those belong to an
+        order that no longer exists, so they are cleared.
         """
-        for attempt in range(ORDER_ATTEMPTS):
-            order = SalesOrderFactory.create(rate=rate)
-            self.addCleanup(SalesOrderFactory.cleanup, order)
-
-            if not self.already_billed(order):
-                return order
-
-        raise AssertionError(f"no unbilled Sales Order name in {attempt + 1} tries")
-
-    def already_billed(self, order: str) -> bool:
-        """Report whether a payment log or a Payment Request already names an order."""
-        return bool(
-            frappe.db.exists(PAYMENT_LOG, {"linked_docname": order})
-            or frappe.db.exists(
-                PAYMENT_REQUEST, {"reference_doctype": "Sales Order", "reference_name": order}
-            )
-        )
+        order = SalesOrderFactory.create(rate=rate)
+        self.addCleanup(SalesOrderFactory.cleanup, order)
+        frappe.db.delete(PAYMENT_LOG, {"linked_docname": order})
+        frappe.db.delete(PAYMENT_REQUEST, {"reference_doctype": "Sales Order", "reference_name": order})
+        return order
 
     def candidates_for(self, log: str) -> list:
         """Return the requests the backfill would weigh for a log."""
@@ -605,7 +598,7 @@ class TestScheduledJobRename(PaystackTestCase):
     def test_every_scheduled_hook_in_the_moved_package_is_covered(self) -> None:
         """Every scheduler entry under the moved package is a rename target."""
         for method in scheduled_methods():
-            if not method.startswith(f"{JOB_HOME}."):
+            if not method.startswith(f"{JOB_HOME}.") or method in LATER_JOBS:
                 continue
 
             with self.subTest(method=method):

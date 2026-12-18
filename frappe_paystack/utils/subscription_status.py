@@ -74,4 +74,4 @@ def refresh_subscription_status(subscription: str, cause_doctype: str, cause_nam
             ),
         )
     except Exception:
-        frappe.log_error(title=f"Subscription status refresh failed: {subscription}")
+        frappe.log_error(title=f"Paystack subscription status refresh failed: {subscription}")

@@ -3,6 +3,7 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import add_days, getdate, nowdate
 
 from frappe_paystack.tests.factories import TEST_CUSTOMER
 from frappe_paystack.tests.test_payment_reminders import ReminderTestCase
@@ -14,13 +15,9 @@ PAUSE_COMMENT = "Service paused"
 class TestServicePause(ReminderTestCase):
     def setUp(self) -> None:
         super().setUp()
-        # The test site holds other customers' overdue invoices; only this customer is under test.
-        real = pause.get_overdue_customers
-        patcher = patch.object(
-            pause,
-            "get_overdue_customers",
-            lambda company, days: real(company, days) & {TEST_CUSTOMER},
-        )
+        # The shared test customer carries other overdue invoices from earlier runs, so only this
+        # test's own invoice decides who is overdue.
+        patcher = patch.object(pause, "get_overdue_customers", self.get_own_overdue_customers)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(self.clear_tag)
@@ -29,6 +26,15 @@ class TestServicePause(ReminderTestCase):
         self.before = {
             text: self.comments(text) for text in (PAUSE_COMMENT, "Service resumed")
         }
+
+    def get_own_overdue_customers(self, company: str, days: int) -> set[str]:
+        invoice = frappe.db.get_value(
+            "Sales Invoice", self.invoice, ["due_date", "outstanding_amount"], as_dict=True
+        )
+        is_overdue = invoice.outstanding_amount > 0 and getdate(invoice.due_date) <= getdate(
+            add_days(nowdate(), -days)
+        )
+        return {TEST_CUSTOMER} if is_overdue else set()
 
     def clear_tag(self) -> None:
         if pause.is_service_paused(TEST_CUSTOMER):

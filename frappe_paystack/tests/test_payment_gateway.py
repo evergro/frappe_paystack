@@ -375,6 +375,7 @@ class TestPaymentRequestBridge(PaystackTestCase):
             {
                 "doctype": "Payment Request",
                 "payment_gateway_account": pga_name,
+                "company": "_Test Company",
                 "payment_gateway": "Paystack",
                 "reference_doctype": linked_doctype,
                 "reference_name": linked_docname,

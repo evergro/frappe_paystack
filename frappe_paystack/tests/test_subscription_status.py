@@ -114,7 +114,7 @@ class TestSubscriptionStatus(PaystackTestCase):
         ):
             self.refresh()
 
-        self.assertIn("Subscription status refresh failed", log_error.call_args.kwargs["title"])
+        self.assertIn("Paystack subscription status refresh failed", log_error.call_args.kwargs["title"])
 
     def test_the_hooks_are_registered(self) -> None:
         from frappe_paystack import hooks
