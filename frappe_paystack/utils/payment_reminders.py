@@ -32,12 +32,12 @@ from frappe_paystack.utils.late_fee_amendment import (
     is_amendable,
 )
 from frappe_paystack.utils.notification_settings import INVOICES, is_email_allowed
-from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.overdue_collection import (
     LINK_IN_USE_MINUTES,
     SETTLED_LOG_STATUSES,
     get_overdue_card,
 )
+from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
     COLLECTION_LIMIT,
