@@ -28,10 +28,10 @@ from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
     COLLECTION_LIMIT,
-    get_lookback_days,
     PAYMENT_LOG,
     SALES_INVOICE,
     auto_charge_companies,
+    get_lookback_days,
 )
 
 SALES_ORDER = "Sales Order"

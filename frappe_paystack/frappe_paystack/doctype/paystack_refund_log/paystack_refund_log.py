@@ -4,6 +4,7 @@
 from typing import Any, Optional
 
 import frappe
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder.functions import Sum
@@ -18,8 +19,6 @@ from frappe_paystack.utils import (
     record_failure,
 )
 from frappe_paystack.utils.recorded_email import send_recorded_email
-
-from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 # refund_amount is held in the charge currency, as Payment Log.amount_paid is.
 GATEWAY_DOCTYPE = "Paystack Gateway Setting"

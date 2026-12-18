@@ -14,7 +14,11 @@ from frappe_paystack.tests.factories import (
     cleanup_user,
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
-from frappe_paystack.utils.printing import open_payment_log, paystack_payment_link, paystack_payment_qr
+from frappe_paystack.utils.printing import (
+    open_payment_log,
+    paystack_payment_link,
+    paystack_payment_qr,
+)
 
 PAYMENT_LOG = "Paystack Payment Log"
 

@@ -6,6 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, today
 
+from frappe_paystack import hooks
 from frappe_paystack.api import process_webhook_event
 from frappe_paystack.tests.factories import (
     TEST_COMPANY,
@@ -18,7 +19,6 @@ from frappe_paystack.tests.factories import (
     cleanup_user,
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
-from frappe_paystack import hooks
 from frappe_paystack.utils.subscription import (
     COLLECTION_HOUR,
     auto_charge_companies,

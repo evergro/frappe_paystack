@@ -24,7 +24,11 @@ from frappe_paystack.frappe_paystack.doctype.paystack_payment_log.paystack_payme
     unsettled_logs,
 )
 from frappe_paystack.migration import seed_payment_log_retries, stuck_payment_logs
-from frappe_paystack.tests.factories import GatewaySettingFactory, PaymentLogFactory, cleanup_doc
+from frappe_paystack.tests.factories import (
+    GatewaySettingFactory,
+    PaymentLogFactory,
+    cleanup_doc,
+)
 from frappe_paystack.tests.test_base import PaystackTestCase
 from frappe_paystack.utils.subscription import COLLECTION_HOUR
 from frappe_paystack.utils.sweep import clear_streak
