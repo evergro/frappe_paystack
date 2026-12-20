@@ -293,51 +293,75 @@ def ensure_pos_invoice_fields() -> None:
     settings.save()
 
 
-def ensure_number_cards(cards: list[dict[str, Any]] = NUMBER_CARDS) -> None:
+CARD_DEFAULTS = {
+    "type": "Document Type",
+    "function": "Count",
+    "is_public": 1,
+    "show_percentage_stats": 0,
+    "method": "",
+    "filters_json": "[]",
+    "dynamic_filters_json": "[]",
+    "aggregate_function_based_on": "",
+}
+CHART_DEFAULTS = {
+    "is_public": 1,
+    "source": "",
+    "document_type": "",
+    "group_by_type": "Count",
+    "group_by_based_on": "",
+    "filters_json": "[]",
+}
+
+
+def ensure_widget(doctype: str, name: str, values: dict[str, Any], defaults: dict, update: bool) -> None:
+    """Create a card or chart, and with `update` bring an existing one back to the definition."""
+    exists = frappe.db.exists(doctype, name)
+    if exists and not update:
+        return
+
+    if exists and frappe.db.get_value(doctype, name, "document_type") != values.get("document_type", ""):
+        # The document type cannot be edited once set, so a card for another list is made again.
+        frappe.delete_doc(doctype, name, force=True, ignore_permissions=True)
+        exists = False
+
+    doc = frappe.get_doc(doctype, name) if exists else frappe.new_doc(doctype)
+    doc.update({**defaults, **values})
+    doc.flags.ignore_permissions = True
+    doc.save()
+
+
+def ensure_number_cards(cards: list[dict[str, Any]] = NUMBER_CARDS, update: bool = False) -> None:
     """
     Create the number cards the Paystack workspace refers to.
 
-    An existing card keeps whatever filters it carries.
+    The first cards keep whatever filters staff gave them. The management cards are made again from
+    their definition on every migrate (`update`), so a click always opens the list the card counts.
     """
     for card in cards:
-        if frappe.db.exists(NUMBER_CARD, card["name"]):
-            continue
-
-        doc = frappe.get_doc(
-            {
-                "doctype": NUMBER_CARD,
-                "type": "Document Type",
-                "function": "Count",
-                "is_public": 1,
-                "show_percentage_stats": 0,
-                "label": card["name"],
-                **card,
-            }
-        )
-        doc.flags.ignore_permissions = True
-        doc.insert()
+        ensure_widget(NUMBER_CARD, card["name"], {"label": card["name"], **card}, CARD_DEFAULTS, update)
 
 
-def ensure_dashboard_charts(charts: list[dict[str, Any]] = DASHBOARD_CHARTS) -> None:
-    """Create the charts the Paystack workspace refers to."""
+def ensure_dashboard_charts(charts: list[dict[str, Any]] = DASHBOARD_CHARTS, update: bool = False) -> None:
+    """Create the charts the Paystack workspace refers to; `update` is as in `ensure_number_cards`."""
     for chart in charts:
-        if frappe.db.exists(DASHBOARD_CHART, chart["chart_name"]):
-            continue
-
-        doc = frappe.get_doc({"doctype": DASHBOARD_CHART, "is_public": 1, **chart})
-        doc.flags.ignore_permissions = True
-        doc.insert()
+        ensure_widget(DASHBOARD_CHART, chart["chart_name"], chart, CHART_DEFAULTS, update)
 
 
 def create_dashboard_widgets() -> None:
     """Create everything the Paystack workspace renders beyond its links."""
     # Imported here: the management queries import the payment code, which imports this module.
-    from frappe_paystack.dashboard_widgets import MANAGEMENT_CARDS, MANAGEMENT_CHARTS
+    from frappe_paystack.dashboard_widgets import (
+        MANAGEMENT_CHARTS,
+        get_management_cards,
+    )
 
     ensure_number_cards()
     ensure_dashboard_charts()
-    ensure_number_cards(MANAGEMENT_CARDS)
-    ensure_dashboard_charts(MANAGEMENT_CHARTS)
+    ensure_number_cards(get_management_cards(), update=True)
+    ensure_dashboard_charts(MANAGEMENT_CHARTS, update=True)
+    # Open Dunnings by Level is a Group By chart now, so its Custom source is gone.
+    frappe.delete_doc_if_exists("Dashboard Chart Source", "Open Dunnings by Level", force=True)
+    frappe.delete_doc_if_exists("Dashboard Chart Source", "Payment Links Sent vs Paid", force=True)
 
 
 def after_migrate() -> None:
@@ -426,13 +450,15 @@ def ensure_receipt_notification() -> None:
         {
             "doctype": "Notification",
             "name": RECEIPT_NOTIFICATION,
-            "subject": "Payment Received ✅ Thank You | {{ doc.name }}",
+            "subject": "Payment Received, Thank You | {{ doc.name }}",
             "document_type": "Payment Entry",
             "event": "Submit",
             "channel": "Email",
             "enabled": 0,
             "message_type": "HTML",
             "message": frappe.read_file(path),
+            # The receipt keeps its PDF (spec 061 Decision 35)
+            "attach_print": 1,
             "condition": RECEIPT_CONDITION,
             "recipients": [{"receiver_by_document_field": "contact_email"}],
         }

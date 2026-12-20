@@ -4,7 +4,10 @@ from unittest.mock import patch
 
 import frappe
 
-from frappe_paystack.tests.factories import ChargeableInvoiceFactory, SubscriptionFactory
+from frappe_paystack.tests.factories import (
+    ChargeableInvoiceFactory,
+    SubscriptionFactory,
+)
 from frappe_paystack.tests.test_base import PaystackTestCase
 from frappe_paystack.utils import subscription_status
 
@@ -114,7 +117,7 @@ class TestSubscriptionStatus(PaystackTestCase):
         ):
             self.refresh()
 
-        self.assertIn("Subscription status refresh failed", log_error.call_args.kwargs["title"])
+        self.assertIn("Paystack subscription status refresh failed", log_error.call_args.kwargs["title"])
 
     def test_the_hooks_are_registered(self) -> None:
         from frappe_paystack import hooks

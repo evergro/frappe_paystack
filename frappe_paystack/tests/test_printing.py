@@ -3,7 +3,7 @@
 from base64 import b64decode
 
 import frappe
-from frappe.utils import add_to_date, now_datetime, random_string
+from frappe.utils import add_to_date, fmt_money, now_datetime, random_string
 
 from frappe_paystack.api import payment_link_qr
 from frappe_paystack.tests.factories import (
@@ -14,7 +14,11 @@ from frappe_paystack.tests.factories import (
     cleanup_user,
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
-from frappe_paystack.utils.printing import open_payment_log, paystack_payment_link, paystack_payment_qr
+from frappe_paystack.utils.printing import (
+    open_payment_log,
+    paystack_payment_link,
+    paystack_payment_qr,
+)
 
 PAYMENT_LOG = "Paystack Payment Log"
 
@@ -166,7 +170,7 @@ class TestReceiptPrintFormat(PaystackTestCase):
 
         self.assertIn("Payment Receipt", html)
         self.assertIn("mrc_receipt_001", html)
-        self.assertIn("2,500", html)
+        self.assertIn(fmt_money(2500, currency="NGN"), html)
 
     def test_a_refund_is_shown_when_there_is_one(self) -> None:
         """A partly refunded payment says so on its receipt."""

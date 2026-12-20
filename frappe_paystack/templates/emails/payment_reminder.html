@@ -7,7 +7,7 @@
    ===================================================================== #}
 {% extends "frappe_paystack/templates/emails/invoice_layout.html" %}
 
-{% block title %}Payment Reminder &#9200;{% endblock %}
+{% block title %}Payment Reminder {% endblock %}
 
 {% block intro %}
 {% if level == 1 %}
@@ -48,12 +48,12 @@
                     <tr>
                       <td style="background-color: #fff9d9; background-image: linear-gradient(#fff9d9, #fff9d9); border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
                         {% if pay_url %}
-                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">&#128179; Secure Payment</h2>
+                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">Secure Payment</h2>
                         <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Click below to open the secure checkout and pay R{{ "{:,.2f}".format(payable_amount) }}.</p>
                         <a style="display: inline-block; background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); color: #ffffff; text-decoration: none; padding: 15px 25px; border-radius: 6px; font-size: 14px; font-weight: bold; letter-spacing: 0.5px;" href="{{ pay_url }}" target="_blank" rel="noopener noreferrer">PAY NOW</a>
                         <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 18px 0 0 0;">Secure online payment. If you have already paid, please ignore this email.</p>
                         {% else %}
-                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">&#127974; Pay by EFT</h2>
+                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">Pay by EFT</h2>
                         <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 12px 0;">Please pay <strong>R{{ "{:,.2f}".format(payable_amount) }}</strong> by EFT and use your invoice number, <strong>{{ doc.name }}</strong>, as the payment reference.</p>
                         <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 0;">If you have already paid, please ignore this email.</p>
                         {% endif %}

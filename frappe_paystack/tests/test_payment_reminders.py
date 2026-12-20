@@ -334,12 +334,14 @@ class TestReminderEmail(ReminderTestCase):
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", kwargs["message"]))
         return re.sub(r" ([,.])", r"\1", text)
 
-    def test_a_link_customer_gets_the_pay_link_and_the_invoice_pdf(self):
+    def test_a_link_customer_gets_the_pay_link_and_no_pdf(self):
         kwargs = self.send_level(1)
 
         self.assertIn("/paystack-checkout/", kwargs["message"])
         self.assertIn("PAY NOW", kwargs["message"])
-        self.assertEqual(kwargs["attachments"], [PDF])
+        # A reminder carries no PDF (spec 061 Decision 35)
+        self.assertIsNone(kwargs.get("attachments"))
+        self.assertNotIn("attached to this email", kwargs["message"])
         self.assertEqual(kwargs["reference_doctype"], "Dunning")
         self.assertIn(self.invoice, kwargs["subject"])
         self.assertIn("Reminder", kwargs["subject"])
@@ -393,7 +395,7 @@ class TestReminderEmail(ReminderTestCase):
             f"use your invoice number, {self.invoice}, as the payment reference", text
         )
         self.assertIn("Total to pay: R1,100.00", text)
-        self.assertEqual(kwargs["attachments"], [PDF])
+        self.assertIsNone(kwargs.get("attachments"))
         self.assertFalse(
             frappe.db.exists("Paystack Payment Log", {"linked_doctype": "Dunning"})
         )

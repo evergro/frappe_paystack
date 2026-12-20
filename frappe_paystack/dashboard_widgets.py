@@ -11,13 +11,21 @@ import json
 
 import frappe
 
-from frappe_paystack.utils.dashboard import CAPTURED_STATUSES, DASHBOARD_ROLES, has_referrals
+from frappe_paystack.utils.dashboard import (
+    CAPTURED_STATUSES,
+    CUSTOMER_REFERRAL,
+    DASHBOARD_ROLES,
+    OPEN_REFERRAL_STATUS,
+    has_referrals,
+)
 
 WORKSPACE = "Paystack Dashboard"
 PAYMENT_LOG = "Paystack Payment Log"
 SALES_INVOICE = "Sales Invoice"
 DUNNING = "Dunning"
+PAYMENT_REQUEST = "Payment Request"
 CUSTOMER = "Customer"
+AUTHORIZATION = "Paystack Customer Authorization"
 METHODS = "frappe_paystack.utils.dashboard."
 
 # Payment Log statuses whose money is still with Paystack or was paid out; a full refund left nothing.
@@ -51,7 +59,12 @@ def collected_card(name: str, timespan: str) -> dict:
 
 def custom_card(name: str, method: str, document_type: str, is_money: bool = False) -> dict:
     """Return a card whose number a method in utils/dashboard.py works out."""
-    card = {"name": name, "type": "Custom", "method": METHODS + method, "document_type": document_type}
+    card = {
+        "name": name,
+        "type": "Custom",
+        "method": METHODS + method,
+        "document_type": document_type,
+    }
     if not is_money:
         # A new Number Card takes the site's default currency, and Desk then shows a count as money.
         card["currency"] = ""
@@ -75,8 +88,43 @@ MANAGEMENT_CARDS = [
             ]
         ),
     },
-    custom_card("Invoices Overdue", "get_overdue_card", SALES_INVOICE, is_money=True),
-    custom_card("Paystack Consented Cards", "get_consented_cards_card", "Paystack Customer Authorization"),
+    {
+        # Past the due date is read in the browser, so the card and the list it opens use today's date.
+        "name": "Invoices Overdue",
+        "document_type": SALES_INVOICE,
+        "function": "Sum",
+        "aggregate_function_based_on": "outstanding_amount",
+        "filters_json": json.dumps(
+            [
+                [SALES_INVOICE, "docstatus", "=", 1],
+                [SALES_INVOICE, "is_return", "=", 0],
+                [SALES_INVOICE, "outstanding_amount", ">", 0],
+            ]
+        ),
+        "dynamic_filters_json": json.dumps([[SALES_INVOICE, "due_date", "<", "frappe.datetime.get_today()"]]),
+    },
+    {
+        # A card that expired earlier this year still counts until the year ends: expiry has no date field.
+        "name": "Paystack Consented Cards",
+        "document_type": AUTHORIZATION,
+        "filters_json": json.dumps(
+            [
+                [AUTHORIZATION, "active", "=", 1],
+                [AUTHORIZATION, "reusable", "=", 1],
+                [AUTHORIZATION, "recurring_consent", "=", 1],
+            ]
+        ),
+        "dynamic_filters_json": json.dumps(
+            [
+                [
+                    AUTHORIZATION,
+                    "exp_year",
+                    ">=",
+                    'frappe.datetime.get_today().split("-")[0]',
+                ]
+            ]
+        ),
+    },
     {
         # The log has no failure date; it is not edited again after it is marked Failed.
         "name": "Paystack Failed Charges (7 Days)",
@@ -95,7 +143,20 @@ MANAGEMENT_CARDS = [
         "aggregate_function_based_on": "dunning_fee",
         "filters_json": json.dumps([[DUNNING, "docstatus", "=", 1], [DUNNING, "dunning_fee", ">", 0]]),
     },
-    custom_card("Late Fees Collected", "get_late_fees_collected_card", "Payment Entry", is_money=True),
+    {
+        # A late fee counts as collected once its Dunning is Resolved, which ERPNext sets on full payment.
+        "name": "Late Fees Collected",
+        "document_type": DUNNING,
+        "function": "Sum",
+        "aggregate_function_based_on": "dunning_fee",
+        "filters_json": json.dumps(
+            [
+                [DUNNING, "docstatus", "=", 1],
+                [DUNNING, "status", "=", "Resolved"],
+                [DUNNING, "dunning_fee", ">", 0],
+            ]
+        ),
+    },
     {
         "name": "Customers Service Paused",
         "document_type": CUSTOMER,
@@ -115,9 +176,27 @@ MANAGEMENT_CARDS = [
     },
     custom_card("Customers with Portal Login", "get_portal_customers_card", CUSTOMER),
     custom_card("Customers Logged In (30 Days)", "get_recent_portal_logins_card", CUSTOMER),
-    # Created on every site; the workspace shows it only where the portal's doctype exists.
-    custom_card(REFERRAL_CARD, "get_open_referrals_card", CUSTOMER),
 ]
+
+
+def get_referral_card() -> dict:
+    """
+    Return the Open Referrals card: a list count with the portal, else a Custom card that shows 0.
+
+    The card exists on every site; the workspace shows it only where the portal's doctype exists.
+    """
+    if not has_referrals():
+        return custom_card(REFERRAL_CARD, "get_open_referrals_card", CUSTOMER)
+    return {
+        "name": REFERRAL_CARD,
+        "document_type": CUSTOMER_REFERRAL,
+        "filters_json": json.dumps([[CUSTOMER_REFERRAL, "status", "=", OPEN_REFERRAL_STATUS]]),
+    }
+
+
+def get_management_cards() -> list[dict]:
+    """Return every management card, with the referral card suited to this site."""
+    return [*MANAGEMENT_CARDS, get_referral_card()]
 
 
 def custom_chart(name: str, chart_type: str = "Bar", is_money: bool = False) -> dict:
@@ -136,12 +215,43 @@ def custom_chart(name: str, chart_type: str = "Bar", is_money: bool = False) -> 
     return chart
 
 
+def group_by_chart(
+    name: str, document_type: str, group_by: str, filters: list, chart_type: str = "Bar"
+) -> dict:
+    """Return a chart that counts the rows a list filter finds, grouped by one field."""
+    return {
+        "chart_name": name,
+        "chart_type": "Group By",
+        "document_type": document_type,
+        "group_by_type": "Count",
+        "group_by_based_on": group_by,
+        "type": chart_type,
+        "currency": "",
+        "filters_json": json.dumps(filters),
+        "roles": [{"role": role} for role in DASHBOARD_ROLES],
+    }
+
+
 MANAGEMENT_CHARTS = [
     custom_chart("Paystack Collected by Method", is_money=True),
     custom_chart("Overdue by Age", is_money=True),
     custom_chart("Customers on Auto-Charge", "Donut"),
-    custom_chart("Open Dunnings by Level"),
-    custom_chart("Payment Links Sent vs Paid"),
+    # Counts that a filter can say are Group By charts on the list they count.
+    group_by_chart(
+        "Open Dunnings by Level",
+        DUNNING,
+        "dunning_type",
+        [[DUNNING, "docstatus", "=", 1], [DUNNING, "status", "=", "Unresolved"]],
+    ),
+    group_by_chart(
+        "Payment Links Sent vs Paid",
+        PAYMENT_REQUEST,
+        "status",
+        [
+            [PAYMENT_REQUEST, "payment_gateway", "=", "Paystack"],
+            [PAYMENT_REQUEST, "docstatus", ">", 0],
+        ],
+    ),
 ]
 
 

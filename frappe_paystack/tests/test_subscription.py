@@ -6,6 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.utils import add_days, today
 
+from frappe_paystack import hooks
 from frappe_paystack.api import process_webhook_event
 from frappe_paystack.tests.factories import (
     TEST_COMPANY,
@@ -18,7 +19,6 @@ from frappe_paystack.tests.factories import (
     cleanup_user,
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
-from frappe_paystack import hooks
 from frappe_paystack.utils.subscription import (
     COLLECTION_HOUR,
     auto_charge_companies,
@@ -26,6 +26,7 @@ from frappe_paystack.utils.subscription import (
     collect_subscription_payments,
     collectable_invoices,
     collection_queue,
+    get_lookback_days,
     has_open_collection,
 )
 
@@ -424,16 +425,18 @@ class TestSubscriptionInvoiceLink(SubscriptionTestCase):
         self.assertIn(invoice, collectable_invoices(TEST_COMPANY))
 
     def test_an_invoice_on_the_lookback_edge_is_dropped(self) -> None:
-        """An invoice due 30 days back falls outside the retry window."""
+        """An invoice due the whole look-back back falls outside the retry window."""
         invoice = self.subscription_invoice()
-        self.set_dates(invoice, -30, -30)
+        edge = -get_lookback_days(TEST_COMPANY)
+        self.set_dates(invoice, edge, edge)
 
         self.assertNotIn(invoice, collectable_invoices(TEST_COMPANY))
 
-    def test_an_invoice_due_29_days_ago_is_still_retried(self) -> None:
+    def test_an_invoice_on_the_last_day_of_the_window_is_still_retried(self) -> None:
         """The last day of the retry window still collects."""
         invoice = self.subscription_invoice()
-        self.set_dates(invoice, -29, -29)
+        last_day = -get_lookback_days(TEST_COMPANY) + 1
+        self.set_dates(invoice, last_day, last_day)
 
         self.assertIn(invoice, collectable_invoices(TEST_COMPANY))
 

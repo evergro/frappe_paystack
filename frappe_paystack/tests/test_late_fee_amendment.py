@@ -330,7 +330,7 @@ class TestLinksAndEmail(AmendmentTestCase):
         self.assertIn(f"{amended}, replaces {self.invoice}", text.replace(" ,", ","))
         self.assertIn("Late fee (10%): R100.00", text)
         self.assertIn("Total to pay: R1,100.00", text)
-        self.assertEqual(self.attach_print.call_args.args[:2], ("Sales Invoice", amended))
+        self.assertFalse(self.attach_print.called)
 
     def test_a_customer_who_switched_reminders_off_gets_the_amendment_but_no_email(self):
         with patch.object(reminders, "is_email_allowed", return_value=False):

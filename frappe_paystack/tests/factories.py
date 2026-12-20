@@ -887,6 +887,8 @@ class DunningFactory:
                         "sales_invoice": inv.name,
                         "payment_schedule": schedule.name if schedule else None,
                         "payment_term": schedule.payment_term if schedule else None,
+                        "mode_of_payment": schedule.mode_of_payment if schedule else None,
+                        "invoice_portion": schedule.invoice_portion if schedule else None,
                         "due_date": inv.due_date,
                         "payment_amount": inv.grand_total,
                         "outstanding": inv.outstanding_amount,

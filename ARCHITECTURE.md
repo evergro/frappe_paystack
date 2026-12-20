@@ -273,6 +273,7 @@ frappe_paystack/
 │   │   │   ├── __init__.py
 │   │   │   ├── abandon_expired_settlements.py
 │   │   │   ├── backfill_authorization_consent.py
+│   │   │   ├── backfill_authorization_consent_from_newest_log.py
 │   │   │   ├── backfill_payment_request.py
 │   │   │   ├── create_dashboard_widgets.py
 │   │   │   ├── create_payment_gateway.py
@@ -280,7 +281,9 @@ frappe_paystack/
 │   │   │   ├── drop_payment_log_raw_response.py
 │   │   │   ├── drop_refund_log_submittable.py
 │   │   │   ├── drop_weekly_reconciliation_report.py
+│   │   │   ├── receipt_condition_without_flags.py
 │   │   │   ├── receipt_obeys_notification_settings.py
+│   │   │   ├── remove_emoji_from_receipt_subject.py
 │   │   │   ├── rename_manual_override.py
 │   │   │   ├── rename_patch_log.py
 │   │   │   ├── rename_scheduled_jobs.py
@@ -324,6 +327,7 @@ frappe_paystack/
 │   │   ├── session_setup.py
 │   │   ├── test_activity.py
 │   │   ├── test_api.py
+│   │   ├── test_authorization_consent.py
 │   │   ├── test_base.py
 │   │   ├── test_checkout_csrf.py
 │   │   ├── test_checkout_guest.py
@@ -341,6 +345,7 @@ frappe_paystack/
 │   │   ├── test_health_cards.py
 │   │   ├── test_invoice_emails.py
 │   │   ├── test_late_fee_amendment.py
+│   │   ├── test_message_policy.py
 │   │   ├── test_migration.py
 │   │   ├── test_multicurrency.py
 │   │   ├── test_needs_attention.py
@@ -354,6 +359,7 @@ frappe_paystack/
 │   │   ├── test_pos.py
 │   │   ├── test_printing.py
 │   │   ├── test_reconciliation.py
+│   │   ├── test_recorded_email.py
 │   │   ├── test_refund.py
 │   │   ├── test_reports.py
 │   │   ├── test_saved_cards.py
@@ -391,6 +397,7 @@ frappe_paystack/
 │   │   ├── qr.py
 │   │   ├── reconciliation.py
 │   │   ├── reconciliation_api.py
+│   │   ├── recorded_email.py
 │   │   ├── scheduled_jobs.py
 │   │   ├── service_pause.py
 │   │   ├── settlement.py
@@ -473,6 +480,7 @@ frappe_paystack/
 ├── CLAUDE.md
 ├── cypress.config.js
 ├── DOCS.md
+├── LICENSE-EVERGRO.md
 ├── license.txt
 ├── package-lock.json
 ├── package.json

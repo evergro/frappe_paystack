@@ -8,9 +8,19 @@ import json
 from unittest.mock import patch
 
 import frappe
+from frappe.desk.doctype.dashboard_chart.dashboard_chart import (
+    get_group_by_chart_config,
+)
 from frappe.desk.doctype.number_card.number_card import get_result
 from frappe.desk.doctype.tag.tag import add_tag
-from frappe.utils import add_days, add_months, get_first_day, getdate, now_datetime, nowdate, random_string
+from frappe.utils import (
+    add_days,
+    get_first_day,
+    getdate,
+    now_datetime,
+    nowdate,
+    random_string,
+)
 
 from frappe_paystack import dashboard_widgets as widgets
 from frappe_paystack.setup import create_dashboard_widgets
@@ -57,7 +67,14 @@ def insert_customer(**values) -> str:
 def insert_user(roles: tuple = (), **values) -> str:
     email = f"dash-{random_string(8)}@example.com".lower()
     user = frappe.get_doc(
-        {"doctype": "User", "name": email, "email": email, "first_name": "Dash", "enabled": 1, **values}
+        {
+            "doctype": "User",
+            "name": email,
+            "email": email,
+            "first_name": "Dash",
+            "enabled": 1,
+            **values,
+        }
     )
     user.db_insert()
     for role in roles:
@@ -67,6 +84,12 @@ def insert_user(roles: tuple = (), **values) -> str:
 
 def chart_total(chart: dict, dataset: int = 0) -> list:
     return chart["datasets"][dataset]["values"]
+
+
+def count_group_by_chart(chart, filters: list) -> int:
+    """Return how many rows the Group By chart counts, as Desk draws it."""
+    config = get_group_by_chart_config(chart, filters)
+    return sum(config["datasets"][0]["values"]) if config else 0
 
 
 class DashboardTestCase(BaseTestCase):
@@ -89,7 +112,7 @@ class TestRoles(DashboardTestCase):
 
     def test_every_custom_method_checks_the_role(self):
         frappe.set_user(insert_user())
-        methods = [card["method"] for card in widgets.MANAGEMENT_CARDS if card.get("type") == "Custom"]
+        methods = [card["method"] for card in widgets.get_management_cards() if card.get("type") == "Custom"]
         for method in methods:
             with self.subTest(method=method), self.assertRaises(frappe.PermissionError):
                 frappe.get_attr(method)()
@@ -197,30 +220,36 @@ class TestCards(DashboardTestCase):
         card.update(values)
         return insert(AUTHORIZATION, customer=customer, company=COMPANY, channel="card", **card)
 
-    def test_consented_cards_are_usable_cards_with_consent(self):
-        before = dashboard.count_consented_cards()
-        self.insert_card()
-        self.insert_card(recurring_consent=0)
-        self.insert_card(active=0)
-        self.insert_card(reusable=0)
-        self.insert_card(exp_year=str(getdate(nowdate()).year - 1))
-        self.assertEqual(dashboard.count_consented_cards() - before, 1)
-
     def test_subscribers_split_by_auto_charge(self):
         charged, no_card, commercial, ended = (insert_customer() for _ in range(4))
         for customer in (charged, no_card, commercial):
-            insert("Subscription", party_type="Customer", party=customer, company=COMPANY, status="Active")
-        insert("Subscription", party_type="Customer", party=ended, company=COMPANY, status="Cancelled")
+            insert(
+                "Subscription",
+                party_type="Customer",
+                party=customer,
+                company=COMPANY,
+                status="Active",
+            )
+        insert(
+            "Subscription",
+            party_type="Customer",
+            party=ended,
+            company=COMPANY,
+            status="Cancelled",
+        )
         for customer in (charged, commercial, ended):
             self.insert_card(customer=customer)
 
         with (
             patch.object(
-                dashboard, "get_subscribers", return_value=self.subscribers(charged, no_card, commercial)
+                dashboard,
+                "get_subscribers",
+                return_value=self.subscribers(charged, no_card, commercial),
             ),
             patch.object(dashboard, "auto_charge_companies", return_value=[COMPANY]),
             patch(
-                "frappe_paystack.utils.subscription.is_commercial", side_effect=lambda c, _co: c == commercial
+                "frappe_paystack.utils.subscription.is_commercial",
+                side_effect=lambda c, _co: c == commercial,
             ),
         ):
             split = dashboard.get_auto_charge_split()
@@ -233,8 +262,20 @@ class TestCards(DashboardTestCase):
 
     def test_ended_subscriptions_are_skipped(self):
         active, ended = insert_customer(), insert_customer()
-        insert("Subscription", party_type="Customer", party=active, company=COMPANY, status="Active")
-        insert("Subscription", party_type="Customer", party=ended, company=COMPANY, status="Completed")
+        insert(
+            "Subscription",
+            party_type="Customer",
+            party=active,
+            company=COMPANY,
+            status="Active",
+        )
+        insert(
+            "Subscription",
+            party_type="Customer",
+            party=ended,
+            company=COMPANY,
+            status="Completed",
+        )
         subscribers = dashboard.get_subscribers()
         self.assertIn((active, COMPANY), subscribers)
         self.assertNotIn((ended, COMPANY), subscribers)
@@ -271,73 +312,12 @@ class TestReminders(DashboardTestCase):
             )
         return name
 
-    def test_open_dunnings_count_at_their_highest_level(self):
-        before = dashboard.get_open_dunnings_by_level()
-        self.insert_dunning((1,))
-        self.insert_dunning((1, 3))
-        self.insert_dunning((2,), status="Resolved")
-        self.insert_dunning((2,), docstatus=0, status="Draft")
-        after = dashboard.get_open_dunnings_by_level()
-        self.assertEqual({level: after[level] - before[level] for level in after}, {1: 1, 2: 0, 3: 1})
-
-    def test_late_fees_collected_are_the_dunning_deductions_on_receipts(self):
-        income = "Sales - _TC"
-        before = dashboard.get_late_fees_collected()
-        dunning = self.insert_dunning((3,), income_account=income, dunning_fee=80)
-
-        def receipt(amount: float, account: str = income, docstatus: int = 1, payment_type: str = "Receive"):
-            entry = insert("Payment Entry", company=COMPANY, docstatus=docstatus, payment_type=payment_type)
-            insert(
-                "Payment Entry Deduction",
-                parent=entry,
-                parenttype="Payment Entry",
-                parentfield="deductions",
-                account=account,
-                amount=amount,
-                dunning=dunning,
-            )
-
-        receipt(-80)
-        receipt(-999, account="Cash - _TC")
-        receipt(-999, docstatus=0)
-        receipt(-999, payment_type="Pay")
-        self.assertEqual(dashboard.get_late_fees_collected() - before, 80)
-
     def test_the_service_paused_card_counts_tagged_customers(self):
         card = frappe.get_doc("Number Card", "Customers Service Paused")
         before = get_result(card.as_dict(), card.filters_json)
         add_tag("Service Paused", "Customer", insert_customer())
         add_tag("VIP", "Customer", insert_customer())
         self.assertEqual(get_result(card.as_dict(), card.filters_json) - before, 1)
-
-
-class TestLinks(DashboardTestCase):
-    def insert_request(self, status: str, docstatus: int = 1, gateway: str = "Paystack", **values) -> str:
-        return insert(
-            "Payment Request",
-            payment_gateway=gateway,
-            status=status,
-            docstatus=docstatus,
-            creation=values.pop("creation", now_datetime()),
-            **values,
-        )
-
-    def test_links_made_and_paid_by_month(self):
-        before = dashboard.get_links_sent_vs_paid()
-        self.insert_request("Paid")
-        self.insert_request("Requested")
-        self.insert_request("Cancelled", docstatus=2)
-        self.insert_request("Draft", docstatus=0)
-        self.insert_request("Paid", gateway="Stripe")
-        charged = self.insert_request("Paid")
-        insert_log(customer_authorization="card", payment_request=charged)
-        self.insert_request("Paid", creation=add_months(now_datetime(), -7))
-        after = dashboard.get_links_sent_vs_paid()
-
-        self.assertEqual(after["labels"][-1], getdate(nowdate()).strftime("%b"))
-        self.assertEqual(after["sent"][-1] - before["sent"][-1], 3)
-        self.assertEqual(after["paid"][-1] - before["paid"][-1], 1)
-        self.assertEqual(after["sent"][:-1], before["sent"][:-1])
 
 
 class TestPortal(DashboardTestCase):
@@ -373,10 +353,12 @@ class TestPortal(DashboardTestCase):
         before = dashboard.get_portal_customers(logged_in_since=since)
         recent, old, never = insert_customer(), insert_customer(), insert_customer()
         self.link_contact(
-            recent, insert_user(user_type="Website User", last_login=add_days(now_datetime(), -10))
+            recent,
+            insert_user(user_type="Website User", last_login=add_days(now_datetime(), -10)),
         )
         self.link_contact(
-            old, insert_user(user_type="Website User", last_login=add_days(now_datetime(), -40))
+            old,
+            insert_user(user_type="Website User", last_login=add_days(now_datetime(), -40)),
         )
         self.link_contact(never, insert_user(user_type="Website User"))
         self.assertEqual(dashboard.get_portal_customers(logged_in_since=since) - before, {recent})
@@ -409,12 +391,13 @@ class TestReferralCard(DashboardTestCase):
         blocks = self.blocks()
         self.assertEqual(self.rows().count(widgets.REFERRAL_CARD), 1)
         self.assertEqual(
-            blocks.index(widgets.REFERRAL_BLOCK["id"]), blocks.index(widgets.REFERRAL_AFTER_BLOCK) + 1
+            blocks.index(widgets.REFERRAL_BLOCK["id"]),
+            blocks.index(widgets.REFERRAL_AFTER_BLOCK) + 1,
         )
 
     def test_only_money_widgets_carry_a_currency(self):
-        money = {"Invoices Overdue", "Late Fees Collected", "Paystack Collected by Method", "Overdue by Age"}
-        cards = [card["name"] for card in widgets.MANAGEMENT_CARDS if card.get("type") == "Custom"]
+        money = {"Paystack Collected by Method", "Overdue by Age"}
+        cards = [card["name"] for card in widgets.get_management_cards() if card.get("type") == "Custom"]
         charts = [chart["chart_name"] for chart in widgets.MANAGEMENT_CHARTS]
         frappe.db.delete("Number Card", {"name": ["in", cards]})
         frappe.db.delete("Dashboard Chart", {"name": ["in", charts]})
@@ -430,8 +413,192 @@ class TestReferralCard(DashboardTestCase):
         create_dashboard_widgets()
         workspace = frappe.get_doc("Workspace", widgets.WORKSPACE)
         for row in workspace.number_cards:
-            self.assertTrue(frappe.db.exists("Number Card", row.number_card_name), row.number_card_name)
+            self.assertTrue(
+                frappe.db.exists("Number Card", row.number_card_name),
+                row.number_card_name,
+            )
         for row in workspace.charts:
             self.assertTrue(frappe.db.exists("Dashboard Chart", row.chart_name), row.chart_name)
             source = frappe.db.get_value("Dashboard Chart", row.chart_name, "source")
             self.assertTrue(not source or frappe.db.exists("Dashboard Chart Source", source), source)
+
+
+class TestCardsOpenTheirList(DashboardTestCase):
+    """Each Document Type card and Group By chart equals the list its filters open (spec 061, item 8)."""
+
+    def setUp(self) -> None:
+        create_dashboard_widgets()
+
+    def get_filters(self, card) -> list:
+        """Return the card's filters as the browser sends them, with today's date for the JS expressions."""
+        values = {
+            "frappe.datetime.get_today()": nowdate(),
+            'frappe.datetime.get_today().split("-")[0]': str(getdate(nowdate()).year),
+        }
+        dynamic = [[*row[:3], values[row[3]]] for row in json.loads(card.dynamic_filters_json or "[]")]
+        return [*json.loads(card.filters_json or "[]"), *dynamic]
+
+    def get_card_and_list(self, name: str) -> tuple[float, float]:
+        """Return what the card shows, and the same figure worked out from the rows its list opens."""
+        card = frappe.get_doc("Number Card", name)
+        filters = self.get_filters(card)
+        shown = get_result(card.as_dict(), filters)
+        rows = frappe.get_list(
+            card.document_type,
+            filters=filters,
+            fields=["*"],
+            limit_page_length=0,
+            order_by=None,
+        )
+        if card.function == "Sum":
+            return shown, sum(row[card.aggregate_function_based_on] or 0 for row in rows)
+        return shown, len(rows)
+
+    def insert_invoice(self, due_in_days: int, outstanding: float) -> str:
+        return insert(
+            "Sales Invoice",
+            company=COMPANY,
+            customer="_Test Customer",
+            docstatus=1,
+            is_return=0,
+            posting_date=add_days(nowdate(), -60),
+            due_date=add_days(nowdate(), due_in_days),
+            outstanding_amount=outstanding,
+        )
+
+    def test_overdue_invoices(self):
+        before, _list = self.get_card_and_list("Invoices Overdue")
+        self.insert_invoice(-5, 100)
+        self.insert_invoice(0, 999)
+        self.insert_invoice(5, 999)
+        self.insert_invoice(-5, 0)
+        shown, listed = self.get_card_and_list("Invoices Overdue")
+        self.assertEqual(shown, listed)
+        self.assertEqual(shown - before, 100)
+
+    def test_consented_cards(self):
+        year = getdate(nowdate()).year
+        before, _list = self.get_card_and_list("Paystack Consented Cards")
+        values = {
+            "active": 1,
+            "reusable": 1,
+            "recurring_consent": 1,
+            "exp_month": "12",
+            "exp_year": str(year + 2),
+        }
+        for override in (
+            {},
+            {"recurring_consent": 0},
+            {"active": 0},
+            {"reusable": 0},
+            {"exp_year": str(year - 1)},
+        ):
+            insert(
+                AUTHORIZATION,
+                customer="_Test Customer",
+                company=COMPANY,
+                channel="card",
+                **{**values, **override},
+            )
+        shown, listed = self.get_card_and_list("Paystack Consented Cards")
+        self.assertEqual(shown, listed)
+        self.assertEqual(shown - before, 1)
+
+    def test_late_fees_collected(self):
+        before, _list = self.get_card_and_list("Late Fees Collected")
+        for status, fee, docstatus in (
+            ("Resolved", 80, 1),
+            ("Unresolved", 999, 1),
+            ("Resolved", 999, 0),
+        ):
+            insert(
+                "Dunning",
+                company=COMPANY,
+                customer="_Test Customer",
+                status=status,
+                dunning_fee=fee,
+                docstatus=docstatus,
+            )
+        shown, listed = self.get_card_and_list("Late Fees Collected")
+        self.assertEqual(shown, listed)
+        self.assertEqual(shown - before, 80)
+
+    def test_card_names_are_those_the_list_opens(self):
+        customer = insert_customer()
+        user = insert_user(user_type="Website User")
+        contact = insert("Contact", first_name="Dash", user=user)
+        insert(
+            "Dynamic Link",
+            parent=contact,
+            parenttype="Contact",
+            parentfield="links",
+            link_doctype="Customer",
+            link_name=customer,
+        )
+        route_options = dashboard.make_portal_card(dashboard.get_portal_customers())
+        listed = frappe.get_list(
+            "Customer",
+            filters=route_options["route_options"],
+            pluck="name",
+            order_by=None,
+        )
+        self.assertEqual(route_options["value"], len(listed))
+        self.assertIn(customer, listed)
+
+    def test_open_dunnings_chart(self):
+
+        chart = frappe.get_doc("Dashboard Chart", "Open Dunnings by Level")
+        filters = json.loads(chart.filters_json)
+        before = count_group_by_chart(chart, filters)
+        for status, docstatus in (
+            ("Unresolved", 1),
+            ("Resolved", 1),
+            ("Unresolved", 0),
+        ):
+            insert(
+                "Dunning",
+                company=COMPANY,
+                customer="_Test Customer",
+                status=status,
+                docstatus=docstatus,
+            )
+        shown = count_group_by_chart(chart, filters)
+        listed = frappe.get_list("Dunning", filters=filters, limit_page_length=0, pluck="name", order_by=None)
+        self.assertEqual(shown, len(listed))
+        self.assertEqual(shown - before, 1)
+
+    def test_payment_links_chart(self):
+
+        chart = frappe.get_doc("Dashboard Chart", "Payment Links Sent vs Paid")
+        filters = json.loads(chart.filters_json)
+        for gateway, status, docstatus in (
+            ("Paystack", "Paid", 1),
+            ("Paystack", "Requested", 1),
+            ("Stripe", "Paid", 1),
+        ):
+            insert(
+                "Payment Request",
+                payment_gateway=gateway,
+                status=status,
+                docstatus=docstatus,
+            )
+        shown = count_group_by_chart(chart, filters)
+        listed = frappe.get_list(
+            "Payment Request",
+            filters=filters,
+            limit_page_length=0,
+            pluck="name",
+            order_by=None,
+        )
+        self.assertEqual(shown, len(listed))
+
+    def test_updating_an_existing_card_changes_it(self):
+        frappe.db.set_value(
+            "Number Card",
+            "Invoices Overdue",
+            {"type": "Custom", "method": "x", "filters_json": "[]"},
+        )
+        create_dashboard_widgets()
+        card = frappe.get_doc("Number Card", "Invoices Overdue")
+        self.assertEqual((card.type, card.method), ("Document Type", ""))
+        self.assertIn("due_date", card.dynamic_filters_json)

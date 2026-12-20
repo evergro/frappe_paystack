@@ -32,12 +32,12 @@ from frappe_paystack.utils.late_fee_amendment import (
     is_amendable,
 )
 from frappe_paystack.utils.notification_settings import INVOICES, is_email_allowed
-from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.overdue_collection import (
     LINK_IN_USE_MINUTES,
     SETTLED_LOG_STATUSES,
     get_overdue_card,
 )
+from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
     COLLECTION_LIMIT,
@@ -308,7 +308,7 @@ def render_reminder(
 def send_reminder(
     doc: Any, dunning: Any, level: int, settings: Any, recipient: str
 ) -> None:
-    """Email the reminder with the invoice PDF. The link pays the Dunning, or the amended invoice itself."""
+    """Email the reminder, with no PDF: the body has the amounts. The link pays the Dunning, or the amended invoice itself."""
     target = dunning or doc
     send_recorded_email(
         recipients=recipient,
@@ -316,7 +316,6 @@ def send_reminder(
         message=render_reminder(
             doc, dunning, level, settings, get_pay_url(doc, target)
         ),
-        attachments=[frappe.attach_print(doc.doctype, doc.name, file_name=doc.name)],
         reference_doctype=target.doctype,
         reference_name=target.name,
     )

@@ -24,8 +24,13 @@ from frappe_paystack.frappe_paystack.doctype.paystack_payment_log.paystack_payme
     unsettled_logs,
 )
 from frappe_paystack.migration import seed_payment_log_retries, stuck_payment_logs
-from frappe_paystack.tests.factories import GatewaySettingFactory, PaymentLogFactory, cleanup_doc
+from frappe_paystack.tests.factories import (
+    GatewaySettingFactory,
+    PaymentLogFactory,
+    cleanup_doc,
+)
 from frappe_paystack.tests.test_base import PaystackTestCase
+from frappe_paystack.utils.subscription import COLLECTION_HOUR
 from frappe_paystack.utils.sweep import clear_streak
 
 PAYMENT_LOG = "Paystack Payment Log"
@@ -593,8 +598,10 @@ class TestRetryRegistration(PaystackTestCase):
         self.assertEqual(hooks.scheduler_events["cron"][TEN_MINUTES], [RETRY_JOB])
 
     def test_the_cron_entry_is_the_only_one(self) -> None:
-        """The ten-minute entry is the only cron entry the app registers."""
-        self.assertEqual(list(hooks.scheduler_events["cron"]), [TEN_MINUTES])
+        """The ten-minute retry and the daily subscription collection are the only cron entries."""
+        self.assertEqual(
+            list(hooks.scheduler_events["cron"]), [TEN_MINUTES, f"0 {COLLECTION_HOUR} * * *"]
+        )
 
     def test_the_hourly_sweep_keeps_the_payout_retry_alone(self) -> None:
         """The hourly sweep carries the payout retry and nothing else."""

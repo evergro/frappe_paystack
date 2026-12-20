@@ -7,31 +7,36 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
+  "connection_tab",
   "gateway",
   "enabled",
   "test_mode",
   "secret_key",
   "public_key",
   "webhook_secret",
-  "column_break_0nsce",
+  "accounts_tab",
   "company",
   "currency",
   "suspense_account",
   "mode_of_payment",
+  "column_break_0nsce",
   "checkout_mode",
   "payment_link_validity_hours",
   "auto_refund_on_credit_note",
   "allowed_webhook_ips",
+  "settlement_tab",
   "section_break_settlement",
   "settlement_bank_account",
   "paystack_fee_account",
   "column_break_settlement",
   "auto_charge_subscriptions",
   "collection_lookback_days",
+  "emails_tab",
   "section_break_customer_emails",
   "email_sales_invoice_payment_request",
   "email_sales_order_payment_request",
   "commercial_customer_groups",
+  "reminders_tab",
   "section_break_reminders",
   "send_payment_reminders",
   "first_reminder_days",
@@ -43,11 +48,29 @@
  ],
  "fields": [
   {
+   "fieldname": "connection_tab",
+   "fieldtype": "Tab Break",
+   "label": "Connection"
+  },
+  {
    "fieldname": "gateway",
    "fieldtype": "Data",
    "in_list_view": 1,
    "label": "Gateway Name",
    "unique": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled"
+  },
+  {
+   "default": "0",
+   "fieldname": "test_mode",
+   "fieldtype": "Check",
+   "label": "Test Mode",
+   "description": "Required when the keys above are Paystack test keys (sk_test_/pk_test_), and refused when they are live keys. Webhook signatures and transactions are verified either way."
   },
   {
    "fieldname": "secret_key",
@@ -69,21 +92,9 @@
    "description": "Dedicated secret for verifying Paystack webhook signatures. If left empty, the Secret Key is used."
   },
   {
-   "default": "0",
-   "fieldname": "enabled",
-   "fieldtype": "Check",
-   "label": "Enabled"
-  },
-  {
-   "default": "0",
-   "fieldname": "test_mode",
-   "fieldtype": "Check",
-   "label": "Test Mode",
-   "description": "Required when the keys above are Paystack test keys (sk_test_/pk_test_), and refused when they are live keys. Webhook signatures and transactions are verified either way."
-  },
-  {
-   "fieldname": "column_break_0nsce",
-   "fieldtype": "Column Break"
+   "fieldname": "accounts_tab",
+   "fieldtype": "Tab Break",
+   "label": "Accounts and checkout"
   },
   {
    "fieldname": "company",
@@ -115,17 +126,8 @@
    "reqd": 1
   },
   {
-   "default": "0",
-   "fieldname": "auto_refund_on_credit_note",
-   "fieldtype": "Check",
-   "label": "Auto Refund on Credit Note",
-   "description": "Automatically initiate a Paystack refund when a credit note is submitted against a Paystack-paid invoice."
-  },
-  {
-   "fieldname": "allowed_webhook_ips",
-   "fieldtype": "Small Text",
-   "label": "Allowed Webhook IPs",
-   "description": "One IP address or CIDR range per line. Only requests from these are accepted for the webhook; empty allows all. Paystack currently sends from 52.31.139.75, 52.49.173.169 and 52.214.14.220 - confirm against https://paystack.com/docs/payments/webhooks before entering them, because a stale list rejects live payments."
+   "fieldname": "column_break_0nsce",
+   "fieldtype": "Column Break"
   },
   {
    "default": "Inline",
@@ -142,6 +144,24 @@
    "fieldtype": "Int",
    "label": "Payment Link Validity (Hours)",
    "non_negative": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_refund_on_credit_note",
+   "fieldtype": "Check",
+   "label": "Auto Refund on Credit Note",
+   "description": "Automatically initiate a Paystack refund when a credit note is submitted against a Paystack-paid invoice."
+  },
+  {
+   "fieldname": "allowed_webhook_ips",
+   "fieldtype": "Small Text",
+   "label": "Allowed Webhook IPs",
+   "description": "One IP address or CIDR range per line. Only requests from these are accepted for the webhook; empty allows all. Paystack currently sends from 52.31.139.75, 52.49.173.169 and 52.214.14.220 - confirm against https://paystack.com/docs/payments/webhooks before entering them, because a stale list rejects live payments."
+  },
+  {
+   "fieldname": "settlement_tab",
+   "fieldtype": "Tab Break",
+   "label": "Settlement"
   },
   {
    "fieldname": "section_break_settlement",
@@ -167,6 +187,13 @@
    "fieldtype": "Column Break"
   },
   {
+   "default": "0",
+   "description": "Charge a customer's saved card for invoices an ERPNext Subscription raises. ERPNext keeps the billing calendar; Paystack only collects. Leave off to collect subscription invoices by hand.",
+   "fieldname": "auto_charge_subscriptions",
+   "fieldtype": "Check",
+   "label": "Auto Charge Subscription Invoices"
+  },
+  {
    "default": "60",
    "description": "How many days after its due date an invoice or order is still collected from a saved card.",
    "fieldname": "collection_lookback_days",
@@ -174,11 +201,9 @@
    "label": "Collection Look-back (Days)"
   },
   {
-   "default": "0",
-   "description": "Charge a customer's saved card for invoices an ERPNext Subscription raises. ERPNext keeps the billing calendar; Paystack only collects. Leave off to collect subscription invoices by hand.",
-   "fieldname": "auto_charge_subscriptions",
-   "fieldtype": "Check",
-   "label": "Auto Charge Subscription Invoices"
+   "fieldname": "emails_tab",
+   "fieldtype": "Tab Break",
+   "label": "Customer emails"
   },
   {
    "fieldname": "section_break_customer_emails",
@@ -206,6 +231,11 @@
    "fieldtype": "Table MultiSelect",
    "label": "Commercial Customer Groups",
    "options": "Paystack Customer Group"
+  },
+  {
+   "fieldname": "reminders_tab",
+   "fieldtype": "Tab Break",
+   "label": "Payment reminders"
   },
   {
    "fieldname": "section_break_reminders",

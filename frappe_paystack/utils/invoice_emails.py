@@ -48,7 +48,7 @@ def get_card_description(doc: Any, card: str | None = None) -> str:
 
 def get_context(doc: Any, kind: str) -> dict:
     """Return what the template for this kind of email reads."""
-    context = {"doc": doc}
+    context = {"doc": doc, "has_pdf": True}
     if kind == CARD_NOTICE:
         context.update(
             {
