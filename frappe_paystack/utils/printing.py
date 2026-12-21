@@ -28,6 +28,16 @@ def open_payment_log(doc: Any) -> Optional[Any]:
     return None if log.is_expired() else log
 
 
+def paystack_invoice_lines(doc: Any) -> list:
+    """
+    Return the item rows an invoice email lists.
+
+    Another app may name them in the customer's words with the `paystack_invoice_lines` hook.
+    """
+    hooks = frappe.get_hooks("paystack_invoice_lines")
+    return frappe.get_attr(hooks[-1])(doc) if hooks else doc.items
+
+
 def paystack_payment_link(doc: Any) -> str:
     """Return the checkout URL a document can currently be paid at."""
     log = open_payment_log(doc)

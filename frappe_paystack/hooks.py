@@ -103,5 +103,6 @@ jinja = {
     "methods": [
         "frappe_paystack.utils.printing.paystack_payment_link",
         "frappe_paystack.utils.printing.paystack_payment_qr",
+        "frappe_paystack.utils.printing.paystack_invoice_lines",
     ]
 }

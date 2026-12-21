@@ -31,6 +31,7 @@ from frappe_paystack.utils.invoice_emails import (
     render_invoice_email,
     send_invoice_notice,
 )
+from frappe_paystack.utils.printing import paystack_invoice_lines
 from frappe_paystack.utils.subscription import collectable_card
 
 COMMERCIAL_GROUP = "_Test Paystack Commercial"
@@ -196,6 +197,23 @@ class TestWhichEmail(InvoiceEmailTestCase):
         self.switch(invoice=0, order=0)
 
         self.assertIsNone(get_email_kind(frappe.get_doc("Sales Invoice", self.invoice)))
+
+
+class TestInvoiceLines(InvoiceEmailTestCase):
+    def test_the_email_lists_the_rows_another_app_names(self):
+        row = frappe._dict(item_name="_Test Customer Words", amount=12)
+        hooks = {"paystack_invoice_lines": ["app.get_lines"]}
+        with (
+            patch("frappe_paystack.utils.printing.frappe.get_hooks", side_effect=lambda name: hooks[name]),
+            patch("frappe_paystack.utils.printing.frappe.get_attr", return_value=lambda doc: [row]),
+        ):
+            rows = paystack_invoice_lines(frappe.get_doc("Sales Invoice", self.invoice))
+        self.assertEqual(rows, [row])
+
+    def test_without_a_hook_the_email_lists_the_invoice_rows(self):
+        doc = frappe.get_doc("Sales Invoice", self.invoice)
+        with patch("frappe_paystack.utils.printing.frappe.get_hooks", return_value=[]):
+            self.assertEqual(paystack_invoice_lines(doc), doc.items)
 
 
 class TestQueueing(InvoiceEmailTestCase):
