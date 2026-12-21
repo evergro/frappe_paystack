@@ -1,0 +1,7 @@
+{% set reminder = paystack_reminder(doctype, name) %}
+{% set invoice = reminder.invoice %}
+<p>Dear {{ invoice.customer_name }},</p>
+<p>Your invoice below is now {{ reminder.overdue_days }} days overdue. Please pay it as soon as you can. A {{ reminder.fee_percent }}% late fee is added to an invoice that is still unpaid {{ reminder.fee_days }} days after its due date.</p>
+<p>Invoice {{ invoice.name }}: R{{ "{:,.2f}".format(reminder.payable_amount) }}, due {{ frappe.utils.formatdate(invoice.due_date) }}.{% if reminder.fee %} This includes a late fee of R{{ "{:,.2f}".format(reminder.fee) }}.{% endif %}</p>
+{% if reminder.pay_url %}<p><a href="{{ reminder.pay_url }}">Pay now</a></p>{% else %}<p>Please pay by EFT and use your invoice number, {{ invoice.name }}, as the payment reference.</p>{% endif %}
+<p>If you have already paid, please ignore this email.</p>
