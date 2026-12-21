@@ -162,6 +162,8 @@ def get_amended_copy(doc: Any, fee: float, fee_percent: float) -> Any:
             "set_posting_time": 1,
             "allocate_advances_automatically": 0,
             "outstanding_amount": 0,
+            # The due date is the old invoice's, which the customer's terms ("Due on Receipt") may refuse
+            "ignore_default_payment_terms_template": 1,
         }
     )
     # A percent would take the fee's share off the fee too

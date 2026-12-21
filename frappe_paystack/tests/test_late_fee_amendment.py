@@ -344,3 +344,82 @@ class TestLinksAndEmail(AmendmentTestCase):
 
         self.assertEqual(amended, f"{self.invoice}-1")
         self.mail.assert_not_called()
+
+
+class TestOverdueJobFailures(AmendmentTestCase):
+    """Production, 2026-12-18: one refused amendment stopped the whole job."""
+
+    def bring_to_third(self) -> None:
+        for days in (3, 7):
+            self.make_overdue(days)
+            self.remind()
+            self.age_reminders()
+        self.make_overdue(14)
+
+    def use_due_on_receipt_terms(self) -> None:
+        template = "_Test Due on Receipt"
+        if not frappe.db.exists("Payment Terms Template", template):
+            frappe.get_doc(
+                {
+                    "doctype": "Payment Terms Template",
+                    "template_name": template,
+                    "terms": [{"invoice_portion": 100, "due_date_based_on": "Day(s) after invoice date"}],
+                }
+            ).insert(ignore_permissions=True)
+        for doctype, name, field, value in (
+            ("Customer", TEST_CUSTOMER, "payment_terms", template),
+            ("Accounts Settings", None, "credit_controller", None),
+        ):
+            previous = frappe.db.get_value(doctype, name or doctype, field) if name else None
+            if not name:
+                previous = frappe.db.get_single_value(doctype, field)
+            self.addCleanup(frappe.db.set_value, doctype, name or doctype, field, previous)
+            frappe.db.set_value(doctype, name or doctype, field, value)
+
+    def test_a_due_date_past_the_customers_terms_is_still_amended(self):
+        self.bring_to_third()
+        self.use_due_on_receipt_terms()
+
+        amended = self.remind()
+
+        self.assertEqual(frappe.db.get_value("Sales Invoice", amended, "amended_from"), self.invoice)
+        self.assertEqual(frappe.db.get_value("Sales Invoice", amended, "docstatus"), 1)
+
+    def test_a_refused_replacement_leaves_the_invoice_as_it_was(self):
+        self.bring_to_third()
+        # A link on the invoice makes the job ask Paystack, which files an Integration Request and commits
+        log = PaymentLogFactory.create(linked_doctype="Sales Invoice", linked_docname=self.invoice)
+        # A link touched in the last hour would hold the reminder back
+        frappe.db.set_value("Paystack Payment Log", log, "modified", "2000-01-01", update_modified=False)
+
+        def ask_paystack(*args):
+            frappe.db.commit()
+
+        self.paystack.side_effect = ask_paystack
+        self.paid_on_paystack.side_effect = ask_paystack
+        with patch.object(amendment, "check_total", side_effect=frappe.ValidationError("refused")):
+            reminders.remind_with_savepoint(self.invoice, self.settings())
+
+        self.assertTrue(self.paystack.called)
+        self.assertEqual(frappe.db.get_value("Sales Invoice", self.invoice, "docstatus"), 1)
+        self.assertFalse(frappe.db.exists("Sales Invoice", {"amended_from": self.invoice}))
+
+    def test_a_lost_savepoint_does_not_stop_the_run(self):
+        def lose_the_savepoint(invoice, settings):
+            if invoice == "first":
+                frappe.db.sql("release savepoint payment_reminder")
+                raise frappe.ValidationError("refused")
+
+        with (
+            patch.object(reminders, "get_reminder_companies", return_value=[TEST_COMPANY]),
+            patch.object(reminders, "get_due_invoices", return_value=["first", "second"]),
+            patch.object(reminders, "remind_invoice", side_effect=lose_the_savepoint) as remind,
+            patch.object(reminders, "log_error_for") as log_error,
+            patch("frappe_paystack.utils.service_pause.update_service_pauses") as pauses,
+            patch.object(frappe.db, "commit"),
+        ):
+            reminders.send_payment_reminders()
+
+        self.assertEqual(remind.call_count, 2)
+        log_error.assert_called_once()
+        pauses.assert_called_once()

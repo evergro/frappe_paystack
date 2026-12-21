@@ -24,13 +24,14 @@ from frappe_paystack.utils.customer_emails import (
     get_email_kind,
     queue_payment_request_email,
 )
-from frappe_paystack.utils.notification_settings import is_email_allowed
+from frappe_paystack.utils.notification_settings import is_email_allowed, set_receipt_recipient
 from frappe_paystack.utils.customer_kind import commercial_groups, is_commercial
 from frappe_paystack.utils.invoice_emails import (
     get_next_charge_date,
     render_invoice_email,
     send_invoice_notice,
 )
+from frappe_paystack.utils.printing import paystack_invoice_lines
 from frappe_paystack.utils.subscription import collectable_card
 
 COMMERCIAL_GROUP = "_Test Paystack Commercial"
@@ -42,7 +43,6 @@ EMAIL_TEMPLATES = (
     "invoice_layout",
     "invoice_card_notice",
     "invoice_plain",
-    "payment_reminder",
 )
 
 
@@ -109,6 +109,37 @@ class TestNotificationSettings(InvoiceEmailTestCase):
     def turn_invoice_emails_off(self) -> None:
         save_settings(TEST_CUSTOMER, "email", {"invoices": False})
         self.addCleanup(frappe.db.delete, "Customer Notification Setting", {"customer": TEST_CUSTOMER})
+
+    def make_payment(self, contact_email: str | None = None):
+        previous = frappe.db.get_value("Customer", TEST_CUSTOMER, "email_id")
+        self.addCleanup(frappe.db.set_value, "Customer", TEST_CUSTOMER, "email_id", previous)
+        frappe.db.set_value("Customer", TEST_CUSTOMER, "email_id", "receipts@example.com")
+        return frappe.get_doc(
+            {
+                "doctype": "Payment Entry",
+                "payment_type": "Receive",
+                "party_type": "Customer",
+                "party": TEST_CUSTOMER,
+                "contact_email": contact_email,
+            }
+        )
+
+    def test_a_receipt_without_a_contact_email_goes_to_the_customers(self):
+        payment = self.make_payment()
+        set_receipt_recipient(payment)
+        self.assertEqual(payment.contact_email, "receipts@example.com")
+
+        payment = self.make_payment("chosen@example.com")
+        set_receipt_recipient(payment)
+        self.assertEqual(payment.contact_email, "chosen@example.com")
+
+    def test_an_opted_out_customer_gets_no_receipt_address(self):
+        self.turn_invoice_emails_off()
+        payment = self.make_payment()
+
+        set_receipt_recipient(payment)
+
+        self.assertIsNone(payment.contact_email)
 
     def test_a_customer_who_wants_invoices_still_gets_the_link(self):
         save_settings(TEST_CUSTOMER, "email", {"invoices": True})
@@ -196,6 +227,23 @@ class TestWhichEmail(InvoiceEmailTestCase):
         self.switch(invoice=0, order=0)
 
         self.assertIsNone(get_email_kind(frappe.get_doc("Sales Invoice", self.invoice)))
+
+
+class TestInvoiceLines(InvoiceEmailTestCase):
+    def test_the_email_lists_the_rows_another_app_names(self):
+        row = frappe._dict(item_name="_Test Customer Words", amount=12)
+        hooks = {"paystack_invoice_lines": ["app.get_lines"]}
+        with (
+            patch("frappe_paystack.utils.printing.frappe.get_hooks", side_effect=lambda name: hooks[name]),
+            patch("frappe_paystack.utils.printing.frappe.get_attr", return_value=lambda doc: [row]),
+        ):
+            rows = paystack_invoice_lines(frappe.get_doc("Sales Invoice", self.invoice))
+        self.assertEqual(rows, [row])
+
+    def test_without_a_hook_the_email_lists_the_invoice_rows(self):
+        doc = frappe.get_doc("Sales Invoice", self.invoice)
+        with patch("frappe_paystack.utils.printing.frappe.get_hooks", return_value=[]):
+            self.assertEqual(paystack_invoice_lines(doc), doc.items)
 
 
 class TestQueueing(InvoiceEmailTestCase):

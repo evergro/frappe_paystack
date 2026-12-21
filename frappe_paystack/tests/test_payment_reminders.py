@@ -18,7 +18,7 @@ from frappe_paystack.tests.test_invoice_emails import InvoiceEmailTestCase
 from frappe_paystack.utils import payment_reminders as reminders
 
 INVOICE_AMOUNT = 1000.0
-MAIL = "frappe_paystack.utils.payment_reminders.send_recorded_email"
+MAIL = "frappe.sendmail"
 ATTACH_PRINT = "frappe_paystack.utils.payment_reminders.frappe.attach_print"
 PDF = {"fname": "invoice.pdf", "fcontent": b"%PDF"}
 
@@ -340,7 +340,7 @@ class TestReminderEmail(ReminderTestCase):
         self.assertIn("/paystack-checkout/", kwargs["message"])
         self.assertIn("PAY NOW", kwargs["message"])
         # A reminder carries no PDF (spec 061 Decision 35)
-        self.assertIsNone(kwargs.get("attachments"))
+        self.assertFalse(kwargs.get("attachments"))
         self.assertNotIn("attached to this email", kwargs["message"])
         self.assertEqual(kwargs["reference_doctype"], "Dunning")
         self.assertIn(self.invoice, kwargs["subject"])
@@ -395,7 +395,7 @@ class TestReminderEmail(ReminderTestCase):
             f"use your invoice number, {self.invoice}, as the payment reference", text
         )
         self.assertIn("Total to pay: R1,100.00", text)
-        self.assertIsNone(kwargs.get("attachments"))
+        self.assertFalse(kwargs.get("attachments"))
         self.assertFalse(
             frappe.db.exists("Paystack Payment Log", {"linked_doctype": "Dunning"})
         )
@@ -434,18 +434,16 @@ class TestReminderEmail(ReminderTestCase):
         self.assertIsNone(self.remind())
         self.assertEqual(reminders.get_reminders_sent(self.invoice), [])
 
-    def test_a_failed_send_leaves_no_dunning_and_the_run_carries_on(self):
+    def test_a_failed_send_is_logged_and_the_dunning_stands(self):
+        """The Notification catches its own send errors, as every Notification does (spec 011)."""
         self.mail.side_effect = Exception("mail server down")
         self.make_overdue(3)
 
-        reminders.remind_with_savepoint(self.invoice, self.settings())
+        dunning = self.remind()
 
-        self.assertEqual(reminders.get_reminders_sent(self.invoice), [])
+        self.assertEqual(self.level_of(dunning), 1)
         self.assertTrue(
-            frappe.db.exists(
-                "Error Log",
-                {"reference_doctype": "Sales Invoice", "reference_name": self.invoice},
-            )
+            frappe.db.exists("Error Log", {"reference_doctype": "Notification", "reference_name": "Payment Reminder 1"})
         )
 
 

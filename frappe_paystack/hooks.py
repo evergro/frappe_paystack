@@ -55,7 +55,7 @@ doc_events = {
         "on_cancel": "frappe_paystack.utils.stale_links.on_document_cancel",
     },
     "Payment Entry": {
-        "before_submit": "frappe_paystack.utils.notification_settings.clear_receipt_email_for_opt_out",
+        "before_submit": "frappe_paystack.utils.notification_settings.set_receipt_recipient",
         "on_submit": [
             "frappe_paystack.utils.stale_links.on_payment_entry_submit",
             "frappe_paystack.utils.subscription_status.on_payment_entry_change",
@@ -103,5 +103,8 @@ jinja = {
     "methods": [
         "frappe_paystack.utils.printing.paystack_payment_link",
         "frappe_paystack.utils.printing.paystack_payment_qr",
+        "frappe_paystack.utils.printing.paystack_invoice_lines",
+        "frappe_paystack.utils.reminder_notices.paystack_reminder",
+        "frappe_paystack.utils.reminder_notices.paystack_card_notice",
     ]
 }

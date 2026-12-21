@@ -175,7 +175,7 @@
                       <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Item</td>
                       <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; text-align: right;">Amount</td>
                     </tr>
-                    {% for item in doc.items %}
+                    {% for item in paystack_invoice_lines(doc) %}
                     <tr style="border-bottom: 1px solid #dddddd;">
                       <td style="padding: 12px 15px; color: #333333; font-size: 14px;">{{ item.item_name }}</td>
                       <td style="padding: 12px 15px; color: #333333; font-size: 14px; text-align: right;">R{{ "{:,.2f}".format(item.amount) }}</td>

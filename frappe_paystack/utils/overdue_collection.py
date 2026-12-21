@@ -24,7 +24,7 @@ from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization imp
 )
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_kind import is_commercial
-from frappe_paystack.utils.recorded_email import send_recorded_email
+from frappe_paystack.utils.reminder_notices import CARD_NOTICE_METHOD, set_recipient
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
     COLLECTION_LIMIT,
@@ -37,6 +37,7 @@ from frappe_paystack.utils.subscription import (
 SALES_ORDER = "Sales Order"
 COMMUNICATION = "Communication"
 NOTICE_SUBJECT = "Your card will be charged | {0}"
+NOTICE_MARKER = "Card charge notice sent"
 
 # Sales Order statuses that still wait for the work and the bill.
 CHARGEABLE_ORDER_STATUSES = ("To Deliver and Bill", "To Bill")
@@ -112,36 +113,33 @@ def is_collection_claimed(doctype: str, name: str) -> bool:
 
 def get_notice_date(doctype: str, name: str):
     """Return the date the card notice went out for this document, or None."""
-    created = frappe.db.get_value(
-        COMMUNICATION,
-        {
-            "reference_doctype": doctype,
-            "reference_name": name,
-            "subject": NOTICE_SUBJECT.format(name),
-        },
-        "creation",
-        order_by="creation asc",
-    )
-    return getdate(created) if created else None
+    marker = {"comment_type": "Info", "reference_doctype": doctype, "reference_name": name}
+    # A notice sent before it was a Notification left only its Communication, found by the old subject
+    legacy = {"reference_doctype": doctype, "reference_name": name, "subject": NOTICE_SUBJECT.format(name)}
+    dates = [
+        frappe.db.get_value("Comment", {**marker, "content": NOTICE_MARKER}, "creation", order_by="creation asc"),
+        frappe.db.get_value(COMMUNICATION, legacy, "creation", order_by="creation asc"),
+    ]
+    return min((getdate(date) for date in dates if date), default=None)
 
 
-def send_overdue_notice(doc: Any, card: str) -> None:
-    """Email the customer that tomorrow's collection will charge their card for this document."""
+def send_overdue_notice(doc: Any) -> None:
+    """Run the card notice Notification, and note on the document that the customer was told.
+
+    A Notification staff switched off sends nothing, so nothing is noted and nothing is charged."""
     from frappe_paystack.utils.customer_emails import customer_email
-    from frappe_paystack.utils.invoice_emails import render_overdue_notice
 
     recipient = customer_email(doc)
     if not recipient:
         doc.add_comment("Comment", _("No card notice sent: the customer has no email address."))
         return
 
-    send_recorded_email(
-        recipients=recipient,
-        subject=NOTICE_SUBJECT.format(doc.name),
-        message=render_overdue_notice(doc, card, charge_date=add_days(nowdate(), 1)),
-        reference_doctype=doc.doctype,
-        reference_name=doc.name,
-    )
+    filters = {"reference_doctype": doc.doctype, "reference_name": doc.name}
+    sent_before = frappe.db.count(COMMUNICATION, filters)
+    set_recipient(doc, recipient)
+    doc.run_method(CARD_NOTICE_METHOD)
+    if frappe.db.count(COMMUNICATION, filters) > sent_before:
+        doc.add_comment("Info", NOTICE_MARKER)
 
 
 def collect_overdue_document(doctype: str, name: str) -> str | None:
@@ -153,7 +151,7 @@ def collect_overdue_document(doctype: str, name: str) -> str | None:
 
     noticed_on = get_notice_date(doctype, name)
     if not noticed_on:
-        send_overdue_notice(doc, card)
+        send_overdue_notice(doc)
         return None
     if noticed_on >= getdate(nowdate()):
         return None

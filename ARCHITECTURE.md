@@ -225,6 +225,7 @@ frappe_paystack/
 │   │       ├── v15_10_0.md
 │   │       ├── v15_10_1.md
 │   │       ├── v15_11_0.md
+│   │       ├── v15_12_0.md
 │   │       ├── v15_5_0.md
 │   │       ├── v15_6_0.md
 │   │       ├── v15_7_0.md
@@ -317,9 +318,18 @@ frappe_paystack/
 │   │   │   ├── invoice_layout.html
 │   │   │   ├── invoice_plain.html
 │   │   │   ├── payment_received.html
-│   │   │   ├── payment_reminder.html
 │   │   │   ├── payment_request_message.html
 │   │   │   └── pos_payment_link.html
+│   │   ├── reminders/
+│   │   │   ├── card_notice.html
+│   │   │   ├── pay_box.html
+│   │   │   ├── reminder_1.html
+│   │   │   ├── reminder_2.html
+│   │   │   ├── reminder_final.html
+│   │   │   ├── staff_card_notice.html
+│   │   │   ├── staff_reminder_1.html
+│   │   │   ├── staff_reminder_2.html
+│   │   │   └── staff_reminder_final.html
 │   │   └── __init__.py
 │   ├── tests/
 │   │   ├── __init__.py
@@ -398,6 +408,7 @@ frappe_paystack/
 │   │   ├── reconciliation.py
 │   │   ├── reconciliation_api.py
 │   │   ├── recorded_email.py
+│   │   ├── reminder_notices.py
 │   │   ├── scheduled_jobs.py
 │   │   ├── service_pause.py
 │   │   ├── settlement.py
@@ -469,7 +480,8 @@ frappe_paystack/
 │   ├── 007-charge-overdue-with-consent.md
 │   ├── 008-payment-reminders.md
 │   ├── 009-dashboard-cards.md
-│   └── 010-late-fee-amends-the-invoice.md
+│   ├── 010-late-fee-amends-the-invoice.md
+│   └── 011-reminders-as-notifications.md
 ├── .coveragerc
 ├── .dockerignore
 ├── .flake8

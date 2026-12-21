@@ -367,13 +367,17 @@ def create_dashboard_widgets() -> None:
 def after_migrate() -> None:
     """Create any dashboard card a new version added, and place the optional referral card."""
     from frappe_paystack.dashboard_widgets import sync_referral_card
+    from frappe_paystack.utils.reminder_notices import ensure_reminder_records
 
+    ensure_reminder_records()
     create_dashboard_widgets()
     sync_referral_card()
 
 
 def after_install() -> None:
     """Register Paystack as a standard Payment Gateway on app install."""
+    from frappe_paystack.utils.reminder_notices import ensure_reminder_records
+
     ensure_mode_of_payment()
     ensure_email_payment_type()
     create_payment_gateway_record()
@@ -383,6 +387,7 @@ def after_install() -> None:
     ensure_message_is_code_editor()
     ensure_payment_request_message()
     ensure_receipt_notification()
+    ensure_reminder_records()
 
 
 def default_payment_request_message() -> str:

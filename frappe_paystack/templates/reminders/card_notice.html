@@ -1,0 +1,10 @@
+{% extends "frappe_paystack/templates/emails/invoice_layout.html" %}
+{% set reminder = paystack_card_notice(doc.doctype, doc.name) %}
+{% set payable_amount = reminder.payable_amount %}
+
+{% block intro %}
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your {{ "order" if doc.doctype == "Sales Order" else "invoice" }} below is overdue. As you agreed when you saved your card, we will charge it, and there is nothing for you to pay by hand.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your {{ reminder.card }} will be charged <strong>R{{ "{:,.2f}".format(reminder.payable_amount) }}</strong> on <strong>{{ reminder.charge_date }} at {{ reminder.charge_time }}</strong>. Want us to use a different card, or have a question about this charge? Please contact us before then.</p>
+{% endblock %}
+
+{% block terms %}Your card is charged on the date shown above. A 48-hour notice is required to reschedule services.{% endblock %}
