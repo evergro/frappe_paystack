@@ -5,6 +5,7 @@ The days, the fee percent and the switch are on Paystack Gateway Setting. ERPNex
 itself (`dunning_level` on the Overdue Payment row), so a reminder is never sent twice.
 """
 
+from contextlib import contextmanager
 from typing import Any
 
 import frappe
@@ -47,6 +48,7 @@ from frappe_paystack.utils.subscription import (
 )
 
 DUNNING = "Dunning"
+SAVEPOINT = "payment_reminder"
 LEVEL_DAY_FIELDS = (
     "first_reminder_days",
     "second_reminder_days",
@@ -352,6 +354,8 @@ def send_payment_reminders() -> None:
             settings = get_reminder_settings(company)
             for invoice in get_due_invoices(company, settings):
                 remind_with_savepoint(invoice, settings)
+                # Keeps each invoice's reminder when a later one, or the job's time limit, stops the run
+                frappe.db.commit()  # nosemgrep - a scheduled job, not a document hook
         # Imported here because the pause reads this module's settings.
         from frappe_paystack.utils.service_pause import update_service_pauses
 
@@ -362,15 +366,36 @@ def send_payment_reminders() -> None:
         )  # nosemgrep - restores the caller the job started as
 
 
+@contextmanager
+def held_commits():
+    """Ignore commits inside the block, so one invoice's reminder is saved whole or not at all.
+
+    Every question to Paystack files an Integration Request, and Frappe commits it. Without this, an
+    invoice cancelled for its late fee stays cancelled when the replacement is then refused."""
+    commit = frappe.db.commit
+    frappe.db.commit = lambda *args, **kwargs: None
+    try:
+        yield
+    finally:
+        frappe.db.commit = commit
+
+
+def roll_back_reminder() -> None:
+    try:
+        frappe.db.rollback(save_point=SAVEPOINT)
+    except Exception:  # noqa: BLE001 - the savepoint is gone, so drop the whole open transaction
+        frappe.db.rollback()
+
+
 def remind_with_savepoint(invoice: str, settings: Any) -> None:
     """Run one invoice's reminder so a failure rolls back only that invoice."""
-    savepoint = "payment_reminder"
-    frappe.db.savepoint(savepoint)
+    frappe.db.savepoint(SAVEPOINT)
     try:
-        remind_invoice(invoice, settings)
+        with held_commits():
+            remind_invoice(invoice, settings)
     except Exception:  # noqa: BLE001 - one failed reminder is logged and the run carries on
         traceback = frappe.get_traceback()
-        frappe.db.rollback(save_point=savepoint)
+        roll_back_reminder()
         log_error_for(
             title=f"Paystack payment reminder failed: {invoice}",
             message=traceback,
