@@ -133,20 +133,21 @@ Charging a saved card requires the **System Manager** or **Accounts Manager** ro
 ERPNext's **Subscription** owns the billing calendar and raises the Sales Invoice. Paystack
 collects it. Pausing or cancelling the ERPNext Subscription stops the collection.
 
-Tick **Auto Charge Subscription Invoices** and a job at 12:00 site time (after ERPNext has raised the day's invoices) charges each subscriber's newest usable saved card **that has recurring consent** for their outstanding subscription invoices on their due date, not before. A declined charge is retried every day for 30 days after the due date. An invoice due the day it is raised is charged at noon that day. The default is off, and invoices are collected by hand with **Charge saved card**.
+Tick **Auto Charge Subscription Invoices** and a job at 12:00 site time (after ERPNext has raised the day's invoices) charges each subscriber's newest usable saved card **that has recurring consent** for their outstanding subscription invoices on their due date, not before. A declined charge is retried every day until the look-back window ends (**Collection Look-back (Days)**, 60). An invoice due the day it is raised is charged at noon that day. The default is off, and invoices are collected by hand with **Charge saved card**.
 
 Recurring consent is stored on the saved card (**Paystack Customer Authorization**: `recurring_consent`, `consent_at`, `consent_text`), copied from the Payment Log of the checkout where the customer ticked the recurring-charge box. A card saved on a one-off payment, or by the portal's card check, has none. The customer can still pay with it themselves, but the job never charges it. Consent is only ever added, so a later one-off payment with the same card keeps it. The patch `backfill_authorization_consent` fills in cards saved before the card held consent, only for customers whose card-saving logs all carry consent.
 
 The job skips:
 
 - an invoice no ERPNext Subscription raised,
-- an invoice that already has a Paystack collection open or settled,
-- an invoice whose due date has not come, or came 30 or more days ago,
+- an invoice that is paid or being charged through Paystack, or whose pay link was made or used in the last hour (an older unused link does not stop the card),
+- an invoice whose due date has not come, or is older than the look-back window,
 - a customer with no usable card on file that has recurring consent,
 - a customer in a Commercial Customer Group.
 
-It attempts at most 50 invoices per company per run. A declined card is recorded against its
-own invoice and the batch carries on.
+It attempts every due invoice, on the `long` queue with a four hour limit. A declined card is recorded against its own invoice and the batch carries on.
+
+Before Paystack is asked for money, the card is recorded on the Pending Payment Log and committed. While it is there, no other run or person can charge the document. When Paystack has not answered after an hour, the next run verifies the reference: a payment is booked, a charge Paystack did not take marks the log **Failed** and is tried again.
 
 ### QR codes and print format
 

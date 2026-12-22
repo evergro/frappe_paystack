@@ -11,10 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import (
     add_days,
-    add_to_date,
-    get_datetime,
     getdate,
-    now_datetime,
     nowdate,
 )
 
@@ -23,12 +20,16 @@ from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization imp
     paystack_customer_authorization as authorizations,
 )
 from frappe_paystack.utils import log_error_for
+from frappe_paystack.utils.attempts import PaymentInProgress
+from frappe_paystack.utils.card_charge import (  # noqa: F401 - reminders and the late fee import these from here
+    LINK_IN_USE_MINUTES,
+    SETTLED_LOG_STATUSES,
+    is_collection_claimed,
+)
 from frappe_paystack.utils.customer_kind import is_commercial
 from frappe_paystack.utils.reminder_notices import CARD_NOTICE_METHOD, set_recipient
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
-    COLLECTION_LIMIT,
-    PAYMENT_LOG,
     SALES_INVOICE,
     auto_charge_companies,
     get_lookback_days,
@@ -41,12 +42,6 @@ NOTICE_MARKER = "Card charge notice sent"
 
 # Sales Order statuses that still wait for the work and the bill.
 CHARGEABLE_ORDER_STATUSES = ("To Deliver and Bill", "To Bill")
-
-# Log statuses that mean money moved, or is moving, for the document.
-SETTLED_LOG_STATUSES = ("Processed", "Needs Attention", "Completed", "Partially Refunded", "Refunded")
-
-# A pay link opened this recently may be in the customer's hands right now.
-LINK_IN_USE_MINUTES = 60
 
 
 def get_overdue_documents(company: str) -> list[tuple[str, str]]:
@@ -65,7 +60,7 @@ def get_overdue_documents(company: str) -> list[tuple[str, str]]:
             "due_date": ["between", [first_day, add_days(today, -1)]],
         },
         fields=["name", "due_date as due"],
-        limit=COLLECTION_LIMIT,
+        order_by="due_date asc, name asc",
     )
     orders = frappe.get_all(
         SALES_ORDER,
@@ -77,7 +72,7 @@ def get_overdue_documents(company: str) -> list[tuple[str, str]]:
             "delivery_date": ["between", [first_day, add_days(today, -1)]],
         },
         fields=["name", "delivery_date as due"],
-        limit=COLLECTION_LIMIT,
+        order_by="delivery_date asc, name asc",
     )
     rows = [(row.due, SALES_INVOICE, row.name) for row in invoices]
     rows += [(row.due, SALES_ORDER, row.name) for row in orders]
@@ -95,20 +90,6 @@ def get_overdue_card(doc: Any) -> str | None:
         has_recurring_consent=True,
     )
     return cards[0].name if cards else None
-
-
-def is_collection_claimed(doctype: str, name: str) -> bool:
-    """Report whether the document was paid, is being charged, or has a link in use."""
-    logs = frappe.get_all(
-        PAYMENT_LOG,
-        filters={"linked_doctype": doctype, "linked_docname": name, "status": ["in", [*SETTLED_LOG_STATUSES, "Pending"]]},
-        fields=["status", "customer_authorization", "modified"],
-    )
-    recent = add_to_date(now_datetime(), minutes=-LINK_IN_USE_MINUTES)
-    return any(
-        log.status in SETTLED_LOG_STATUSES or log.customer_authorization or get_datetime(log.modified) > recent
-        for log in logs
-    )
 
 
 def get_notice_date(doctype: str, name: str):
@@ -173,6 +154,8 @@ def collect_overdue_payments() -> None:
                 continue
             try:
                 collect_overdue_document(doctype, name)
+            except PaymentInProgress:
+                continue
             except Exception:  # noqa: BLE001 - one failed charge is logged and the run carries on
                 declined_customers.add(customer)
                 log_error_for(

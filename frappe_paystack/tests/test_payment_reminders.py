@@ -566,7 +566,7 @@ class TestRunReport(ReminderTestCase):
         log_error.assert_called_once()
 
     def test_the_daily_job_fails_loudly_after_it_finished_everything(self):
-        from frappe_paystack.utils.subscription import collect_subscription_payments
+        from frappe_paystack.utils.subscription import run_collection
 
         with (
             patch("frappe_paystack.utils.subscription.collection_queue", return_value=[]),
@@ -575,7 +575,7 @@ class TestRunReport(ReminderTestCase):
             patch.object(frappe.db, "commit"),
         ):
             with self.assertRaises(frappe.ValidationError) as caught:
-                collect_subscription_payments()
+                run_collection()
 
         self.assertIn("IN1", str(caught.exception))
         self.assertIn("IN2", str(caught.exception))

@@ -41,7 +41,7 @@ Our fork of `mymi14s/frappe_paystack`, a Paystack gateway for ERPNext through th
 - Run tests only with `--app frappe_paystack`. Never run `bench run-tests` bare or with `--app erpnext` or `--app payments`: their `before_tests` hooks delete data with raw SQL.
 - Lint is what CI runs, not ruff: `isort --check-only .`, `black --check .`, `flake8 .`. Line length is 110.
 - Money is booked in one place. A captured charge goes through `process_charge_webhook_event` (directly, or through `utils/attempts.py` `settle_paid_attempt`), which is idempotent on the Paystack transaction id. Never write a second path that creates a Payment Entry for a charge.
-- Never charge twice. Before any charge, check for an open or settled collection on the document (`has_open_collection`, `PaymentInProgress`).
+- Never charge twice. Before any charge, check for an open or settled collection on the document (`has_open_collection`, `PaymentInProgress`). A saved card is charged only through `charge_saved_card`, which commits the claim first (`utils/card_charge.py`).
 - The card `authorization_code` is a Password field. Never return it, log it, put it in an Integration Request or read it with `get_all`. Read it with `get_password` on the server.
 - Every outbound Paystack call is logged as an Integration Request (`log_integration_request` in `utils/utils.py`), with the authorization code redacted (`redact_authorization`). Reuse the existing call helpers before you write a new one.
 - Webhooks never reach `evergro.local`. To book a test payment, ask Paystack: `ReconciliationEngine("Evergro").verify_reference(ref)` then `process_charge_webhook_event({"data": tx}, "Evergro")`. Paystack answers 400 "Transaction reference not found" for an unknown reference.

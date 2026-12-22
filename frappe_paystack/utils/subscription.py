@@ -16,6 +16,8 @@ from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization imp
     paystack_customer_authorization as authorizations,
 )
 from frappe_paystack.utils import log_error_for
+from frappe_paystack.utils.attempts import PaymentInProgress
+from frappe_paystack.utils.card_charge import is_collection_claimed, resolve_unanswered_charges
 from frappe_paystack.utils.customer_kind import is_commercial
 
 SALES_INVOICE = "Sales Invoice"
@@ -25,24 +27,14 @@ GATEWAY_DOCTYPE = "Paystack Gateway Setting"
 # Submitted invoice statuses that still owe money.
 COLLECTABLE_STATUSES = ("Unpaid", "Overdue", "Partly Paid")
 
-# Payment Log statuses that mean a collection is in flight or settled.
-CLAIMED_LOG_STATUSES = (
-    "Pending",
-    "Processed",
-    "Needs Attention",
-    "Completed",
-    "Partially Refunded",
-    "Refunded",
-)
-
 # Days after its due date an invoice is still retried, when the gateway setting is empty.
 DEFAULT_LOOKBACK_DAYS = 60
 
 # The hour of the day, site time, the collection runs. hooks.py schedules it and the card notice names it.
 COLLECTION_HOUR = 12
 
-# Invoices one collection run attempts.
-COLLECTION_LIMIT = 50
+# Seconds a collection may run. Each charge can take Paystack 30 seconds, and no invoice is left out.
+COLLECTION_TIMEOUT = 4 * 60 * 60
 
 
 def auto_charge_companies() -> list:
@@ -76,23 +68,13 @@ def collectable_invoices(company: str) -> list:
             "due_date": ["between", [add_days(today, -get_lookback_days(company) + 1), today]],
         },
         pluck="name",
-        order_by="due_date asc",
-        limit=COLLECTION_LIMIT,
+        order_by="due_date asc, name asc",
     )
 
 
 def has_open_collection(invoice: str) -> bool:
-    """Report whether this invoice already has a collection in flight or settled."""
-    return bool(
-        frappe.db.exists(
-            PAYMENT_LOG,
-            {
-                "linked_doctype": SALES_INVOICE,
-                "linked_docname": invoice,
-                "status": ["in", list(CLAIMED_LOG_STATUSES)],
-            },
-        )
-    )
+    """Report whether this invoice already has a collection in flight or settled, or a pay link in use."""
+    return is_collection_claimed(SALES_INVOICE, invoice)
 
 
 def collectable_card(invoice: Any) -> Optional[str]:
@@ -137,6 +119,18 @@ def collection_queue() -> list:
 
 
 def collect_subscription_payments() -> None:
+    """Queue the day's collection on the long queue: the scheduler's own queue stops a job after 300 s."""
+    frappe.enqueue(
+        run_collection,
+        queue="long",
+        timeout=COLLECTION_TIMEOUT,
+        job_id="paystack_collection",
+        deduplicate=True,
+        now=frappe.flags.in_test,
+    )
+
+
+def run_collection() -> None:
     """
     Collect the outstanding subscription invoices of every opted-in company.
 
@@ -147,9 +141,13 @@ def collect_subscription_payments() -> None:
     try:
         frappe.set_user("Administrator")  # nosemgrep - the scheduled collection needs a system user
 
+        resolve_unanswered_charges(auto_charge_companies())
+
         for invoice in collection_queue():
             try:
                 collect_invoice(invoice)
+            except PaymentInProgress:
+                continue
             except Exception:
                 log_error_for(
                     title=f"Paystack subscription collection failed: {invoice}",

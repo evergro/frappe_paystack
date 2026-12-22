@@ -75,7 +75,8 @@ def start_attempt(log: Any) -> dict:
             _("A payment for this is still being processed. Try again in a few minutes."), PaymentInProgress
         )
 
-    frappe.db.set_value(LOG_DOCTYPE, log.name, "payment_reference", reference, update_modified=False)
+    # Touches the log, so the job leaves a link the customer is paying right now
+    frappe.db.set_value(LOG_DOCTYPE, log.name, "payment_reference", reference)
     return {"reference": reference}
 
 
