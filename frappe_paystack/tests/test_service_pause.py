@@ -119,7 +119,7 @@ class TestServicePause(ReminderTestCase):
 
 class TestDailyRun(ReminderTestCase):
     def test_the_noon_collection_runs_the_reminders_after_the_charges(self):
-        from frappe_paystack.utils.subscription import collect_subscription_payments
+        from frappe_paystack.utils.subscription import run_collection
 
         calls = []
         with (
@@ -135,6 +135,6 @@ class TestDailyRun(ReminderTestCase):
                 side_effect=lambda: calls.append("remind"),
             ),
         ):
-            collect_subscription_payments()
+            run_collection()
 
         self.assertEqual(calls, ["charge", "remind"])

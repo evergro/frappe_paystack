@@ -30,14 +30,15 @@ A job runs every day at 12:00 site time. It runs after ERPNext has raised the da
 
 1. It finds each subscriber's outstanding subscription invoices that are due.
 2. It charges the customer's newest usable saved card that has recurring consent, on the due date and not before.
-3. A declined charge is retried every day for 30 days after the due date.
-4. It tries at most 50 invoices per company per run. A declined card is recorded against its own invoice and the batch carries on.
+3. A declined charge is retried every day until the look-back window ends (**Collection Look-back (Days)**, 60).
+4. It charges every due invoice, with no limit on the number. A declined card is recorded against its own invoice and the batch carries on.
+5. A charge is written down before Paystack is asked for the money. When Paystack does not answer, or the run is stopped half way, the next run asks Paystack what happened (after an hour): a payment it took is booked, and only a charge it did not take is tried again.
 
 The job skips an invoice when:
 
 - no ERPNext Subscription raised it (but see overdue invoices below),
 - a Paystack collection is already open or settled on it,
-- its due date has not come, or came 30 or more days ago,
+- its due date has not come, or is older than the look-back window,
 - the customer has no usable card with recurring consent,
 - the customer is in a Commercial Customer Group.
 

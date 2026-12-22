@@ -23,11 +23,11 @@ from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization imp
     paystack_customer_authorization as authorizations,
 )
 from frappe_paystack.utils import log_error_for
+from frappe_paystack.utils.attempts import PaymentInProgress
 from frappe_paystack.utils.customer_kind import is_commercial
 from frappe_paystack.utils.reminder_notices import CARD_NOTICE_METHOD, set_recipient
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
-    COLLECTION_LIMIT,
     PAYMENT_LOG,
     SALES_INVOICE,
     auto_charge_companies,
@@ -65,7 +65,7 @@ def get_overdue_documents(company: str) -> list[tuple[str, str]]:
             "due_date": ["between", [first_day, add_days(today, -1)]],
         },
         fields=["name", "due_date as due"],
-        limit=COLLECTION_LIMIT,
+        order_by="due_date asc, name asc",
     )
     orders = frappe.get_all(
         SALES_ORDER,
@@ -77,7 +77,7 @@ def get_overdue_documents(company: str) -> list[tuple[str, str]]:
             "delivery_date": ["between", [first_day, add_days(today, -1)]],
         },
         fields=["name", "delivery_date as due"],
-        limit=COLLECTION_LIMIT,
+        order_by="delivery_date asc, name asc",
     )
     rows = [(row.due, SALES_INVOICE, row.name) for row in invoices]
     rows += [(row.due, SALES_ORDER, row.name) for row in orders]
@@ -173,6 +173,8 @@ def collect_overdue_payments() -> None:
                 continue
             try:
                 collect_overdue_document(doctype, name)
+            except PaymentInProgress:
+                continue
             except Exception:  # noqa: BLE001 - one failed charge is logged and the run carries on
                 declined_customers.add(customer)
                 log_error_for(

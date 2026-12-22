@@ -43,7 +43,14 @@ from frappe_paystack.utils.payment_request import (
     resolve_payment_entry,
 )
 from frappe_paystack.utils.pos_payment import notify_pos_link_paid
-from frappe_paystack.utils.attempts import last_transaction, settle_paid_attempt, start_attempt, tidy_open_requests
+from frappe_paystack.utils.attempts import (
+    PaymentInProgress,
+    last_transaction,
+    settle_paid_attempt,
+    start_attempt,
+    tidy_open_requests,
+)
+from frappe_paystack.utils.card_charge import claim_charge, has_unbooked_charge
 from frappe_paystack.utils.card_check import is_card_check, make_card_check_link  # noqa: F401 - the portal imports it from here
 from frappe_paystack.utils.checkout import checkout_view, is_payer_owner
 from frappe_paystack.utils.payer_details import save_payer_details
@@ -909,17 +916,24 @@ def charge_saved_card(
     """Charge a stored instrument for a document and return its Payment Log."""
     check_saved_card_permission()
 
+    # A fresh view, then one charge per document at a time: a second run waits here, then sees the claim
+    frappe.db.commit()  # nosemgrep - the lock below must be followed by reads made after it
+    frappe.db.get_value(doctype, docname, "name", for_update=True)
     doc = frappe.get_doc(doctype, docname)
     doc.check_permission("read")
 
     saved_card = frappe.get_doc(AUTHORIZATION_DOCTYPE, authorization)
     check_saved_card(saved_card, doc)
+    if has_unbooked_charge(doctype, docname):
+        frappe.throw(_("A payment on {0} may be in progress.").format(docname), PaymentInProgress)
 
     log = frappe.get_doc(
         LOG_DOCTYPE,
         checkout_reference(create_payment_link(doctype, docname, amount, doc.get("currency"))),
     )
-    charge_log_with_card(log, saved_card, doc)
+    reference = claim_charge(log, saved_card.name)
+    if reference:
+        charge_log_with_card(log, saved_card, doc, reference=reference)
 
     return log.name
 
