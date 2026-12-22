@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import frappe
+
 from frappe_paystack.tests.test_base import PaystackTestCase
 
 HEADER = ("Logo Landscape White.png", "Logo%20Landscape%20White.png")

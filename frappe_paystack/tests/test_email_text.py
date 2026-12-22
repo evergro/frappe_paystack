@@ -28,7 +28,9 @@ class TestEmailText(PaystackTestCase):
         doc = frappe._dict(customer="Thandi", customer_name="Thandi Nkosi", company="Evergro")
         with patch(COMMERCIAL, return_value=False):
             self.assertEqual(email_text.paystack_greeting(doc), "Hi Thandi,")
-            self.assertEqual(email_text.paystack_greeting(frappe._dict(customer="X", company="E")), "Hi there,")
+            self.assertEqual(
+                email_text.paystack_greeting(frappe._dict(customer="X", company="E")), "Hi there,"
+            )
 
     def test_a_receipt_greets_the_party(self):
         doc = frappe._dict(party="Thandi", party_name="Thandi Nkosi", company="Evergro")

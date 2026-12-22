@@ -11,7 +11,11 @@ from pathlib import Path
 
 import frappe
 
-from frappe_paystack.setup import RECEIPT_NOTIFICATION, RECEIPT_SUBJECT, default_payment_request_message
+from frappe_paystack.setup import (
+    RECEIPT_NOTIFICATION,
+    RECEIPT_SUBJECT,
+    default_payment_request_message,
+)
 from frappe_paystack.utils import reminder_notices as notices
 
 HERE = Path(__file__).parent
@@ -74,7 +78,9 @@ def refresh_notifications(known: dict) -> None:
         "Notification",
         RECEIPT_NOTIFICATION,
         "message",
-        frappe.read_file(frappe.get_app_path("frappe_paystack", "templates", "emails", "payment_received.html")),
+        frappe.read_file(
+            frappe.get_app_path("frappe_paystack", "templates", "emails", "payment_received.html")
+        ),
         known["payment_received"],
     )
     refresh_subject("Notification", RECEIPT_NOTIFICATION, OLD_RECEIPT_SUBJECTS, RECEIPT_SUBJECT)

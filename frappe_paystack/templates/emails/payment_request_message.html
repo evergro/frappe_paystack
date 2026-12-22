@@ -195,7 +195,7 @@
                         {% else %}
                         <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Pay {{ paystack_money(amount_due) }} by card with Paystack.</p>
                         {% endif %}
-                        <a style="display: inline-block; background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); color: #ffffff; text-decoration: none; padding: 15px 25px; border-radius: 6px; font-size: 14px; font-weight: bold; letter-spacing: 0.5px;" href="{{ payment_url }}" target="_blank" rel="noopener noreferrer">{% if is_order %}CONFIRM SCHEDULE &amp; PAY{% else %}PAY NOW{% endif %}</a>
+                        <a style="display: inline-block; background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); color: #ffffff; text-decoration: none; padding: 15px 25px; border-radius: 6px; font-size: 14px; font-weight: bold; letter-spacing: 0.5px;" href="{{ payment_url }}" target="_blank" rel="noopener noreferrer">{% if is_order %}Confirm and pay{% else %}Pay now{% endif %}</a>
                         <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 18px 0 0 0;">If you have already paid, thank you, and please ignore this email.</p>
                       </td>
                     </tr>

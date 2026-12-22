@@ -81,7 +81,9 @@ def paystack_terms(company: str | None) -> frappe._dict:
 
 
 def has_line_discount(doc: Any) -> bool:
-    return any(flt(item.get("discount_amount")) > 0 or flt(item.get("discount_percentage")) > 0 for item in doc.items)
+    return any(
+        flt(item.get("discount_amount")) > 0 or flt(item.get("discount_percentage")) > 0 for item in doc.items
+    )
 
 
 def paystack_is_first_cut(doc: Any) -> bool:
@@ -106,4 +108,3 @@ def get_subject(doc: Any) -> str:
     """Evergro Landscapers: Invoice IN261214 for your yard. The reference is what the customer quotes back."""
     kind = _("Order") if doc.doctype == "Sales Order" else _("Invoice")
     return _("{0}: {1} {2} for your {3}").format(COMPANY_NAME, kind, doc.name, paystack_place(doc))
-

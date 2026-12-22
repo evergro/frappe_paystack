@@ -31,7 +31,7 @@ from frappe_paystack.utils.customer_emails import (
     queue_payment_request_email,
     send_payment_request_email,
 )
-from frappe_paystack.utils.email_text import paystack_date
+from frappe_paystack.utils.email_text import paystack_date, paystack_money
 from frappe_paystack.utils.payment_request import gateway_account
 
 from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
@@ -549,15 +549,12 @@ class TestPaymentReceipt(PaystackTestCase):
                 )
                 self.assertIn(CUSTOMER_EMAIL, receipt.recipients)
                 self.assertIn(self.invoice, receipt.content)
-                paid = frappe.get_doc("Payment Entry", entry).get_formatted(
-                    "paid_amount"
-                )
+                payment = frappe.get_doc("Payment Entry", entry)
+                paid = paystack_money(payment.paid_amount)
                 self.assertIn(paid, receipt.content)
                 self.assertIn(mode, receipt.content)
-                self.assertIn("Warm regards", receipt.content)
-                self.assertIn(
-                    "https://g.page/r/CfVHT0_brpCKEBM/review", receipt.content
-                )
+                self.assertIn("The Evergro Landscapers team", receipt.content)
+                self.assertNotIn("Warm regards", receipt.content)
 
     def test_cash_gets_no_receipt(self):
         self.assertEqual(self.receipts_for(self.deposit("Cash")), [])
