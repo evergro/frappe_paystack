@@ -80,6 +80,22 @@ class TestAmendedInvoice(AmendmentTestCase):
         self.assertEqual(flt(amended.grand_total), INVOICE_AMOUNT * 1.1)
         self.assertEqual(flt(amended.outstanding_amount), INVOICE_AMOUNT * 1.1)
 
+    def test_the_fee_percent_and_the_day_come_from_the_settings(self):
+        self.set_setting("late_fee_percent", 25)
+        self.set_setting("third_reminder_days", 21)
+        for days in (3, 7):
+            self.make_overdue(days)
+            self.remind()
+            self.age_reminders()
+        self.make_overdue(14)
+        self.assertIsNone(self.remind())
+
+        self.make_overdue(21)
+        amended = frappe.get_doc("Sales Invoice", self.remind())
+
+        self.assertEqual(flt(amended.items[-1].rate), INVOICE_AMOUNT * 0.25)
+        self.assertEqual(flt(amended.grand_total), INVOICE_AMOUNT * 1.25)
+
     def test_it_keeps_the_customer_the_dates_and_the_payment_terms(self):
         amended = frappe.get_doc("Sales Invoice", self.raise_third())
         old = frappe.get_doc("Sales Invoice", self.invoice)
