@@ -9,10 +9,11 @@ document's Email dialog. The app only creates a record that is missing and never
 from typing import Any
 
 import frappe
-from frappe.utils import add_days, date_diff, flt, formatdate, nowdate
+from frappe.utils import add_days, date_diff, flt, nowdate
 
 from frappe_paystack.api import get_payable_amount, make_payment_link
 from frappe_paystack.utils.customer_kind import is_commercial
+from frappe_paystack.utils.email_text import paystack_date
 from frappe_paystack.utils.printing import paystack_payment_link
 from frappe_paystack.utils.subscription import COLLECTION_HOUR, GATEWAY_DOCTYPE, SALES_INVOICE
 
@@ -27,11 +28,12 @@ CARD_NOTICE_METHOD = "paystack_overdue_card_notice"
 FOLDER = "templates/reminders"
 
 DUNNING_INVOICE = "{{ doc.overdue_payments[0].sales_invoice }}"
-SUBJECT_1 = "Reminder: invoice " + DUNNING_INVOICE + " is overdue | {{ doc.company }}"
-SUBJECT_2 = "Second reminder: invoice " + DUNNING_INVOICE + " is overdue | {{ doc.company }}"
-SUBJECT_3 = "Final reminder: invoice " + DUNNING_INVOICE + " is overdue and a late fee applies | {{ doc.company }}"
-SUBJECT_REPLACED = "Final reminder: invoice {{ doc.name }} is overdue and a late fee applies | {{ doc.company }}"
-SUBJECT_CARD = "Your card will be charged | {{ doc.name }}"
+# Every subject names the company and the invoice, which is what the customer quotes back to us
+SUBJECT_1 = "Evergro Landscapers: Invoice " + DUNNING_INVOICE + " is overdue"
+SUBJECT_2 = "Evergro Landscapers: Invoice " + DUNNING_INVOICE + " is still unpaid"
+SUBJECT_3 = "Evergro Landscapers: Late fee added to invoice " + DUNNING_INVOICE
+SUBJECT_REPLACED = "Evergro Landscapers: Invoice {{ doc.name }} replaces {{ doc.amended_from }}, with a late fee"
+SUBJECT_CARD = "Evergro Landscapers: We will charge your card for {{ doc.name }}"
 
 # name, document type, method, subject, body file
 NOTIFICATIONS = (
@@ -50,14 +52,14 @@ NOTIFICATIONS = (
 )
 # Email Templates render with the document's fields, so the subjects name those
 TEMPLATES = (
-    ("Payment Reminder 1 (send by hand)", "Reminder: an invoice is overdue", "staff_reminder_1"),
-    ("Payment Reminder 2 (send by hand)", "Second reminder: an invoice is overdue", "staff_reminder_2"),
+    ("Payment Reminder 1 (send by hand)", "Evergro Landscapers: Invoice {{ name }} is overdue", "staff_reminder_1"),
+    ("Payment Reminder 2 (send by hand)", "Evergro Landscapers: Invoice {{ name }} is still unpaid", "staff_reminder_2"),
     (
         "Payment Reminder 3 Final (send by hand)",
-        "Final reminder: an invoice is overdue and a late fee applies",
+        "Evergro Landscapers: Late fee added to invoice {{ name }}",
         "staff_reminder_final",
     ),
-    ("Card Charge Notice (send by hand)", "Your card will be charged | {{ name }}", "staff_card_notice"),
+    ("Card Charge Notice (send by hand)", "Evergro Landscapers: We will charge your card for {{ name }}", "staff_card_notice"),
 )
 
 
@@ -126,7 +128,7 @@ def paystack_card_notice(doctype: str, name: str) -> dict:
     return frappe._dict(
         document=doc,
         card=get_card_description(doc, card) if card else frappe._("saved card"),
-        charge_date=formatdate(add_days(nowdate(), 1)),
+        charge_date=paystack_date(add_days(nowdate(), 1)),
         charge_time=f"{COLLECTION_HOUR}:00",
         payable_amount=get_payable_amount(doc),
     )

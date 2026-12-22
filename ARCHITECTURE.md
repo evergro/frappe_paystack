@@ -226,6 +226,7 @@ frappe_paystack/
 │   │       ├── v15_10_1.md
 │   │       ├── v15_11_0.md
 │   │       ├── v15_12_0.md
+│   │       ├── v15_13_0.md
 │   │       ├── v15_5_0.md
 │   │       ├── v15_6_0.md
 │   │       ├── v15_7_0.md
@@ -284,6 +285,7 @@ frappe_paystack/
 │   │   │   ├── drop_weekly_reconciliation_report.py
 │   │   │   ├── receipt_condition_without_flags.py
 │   │   │   ├── receipt_obeys_notification_settings.py
+│   │   │   ├── refresh_email_wording.py
 │   │   │   ├── remove_emoji_from_receipt_subject.py
 │   │   │   ├── rename_manual_override.py
 │   │   │   ├── rename_patch_log.py
@@ -292,6 +294,7 @@ frappe_paystack/
 │   │   │   ├── seed_payment_log_retries.py
 │   │   │   ├── set_payment_request_message.py
 │   │   │   ├── set_refunded_status.py
+│   │   │   ├── shipped_email_versions.json
 │   │   │   └── show_payment_message_in_code_editor.py
 │   │   └── __init__.py
 │   ├── public/
@@ -319,7 +322,8 @@ frappe_paystack/
 │   │   │   ├── invoice_plain.html
 │   │   │   ├── payment_received.html
 │   │   │   ├── payment_request_message.html
-│   │   │   └── pos_payment_link.html
+│   │   │   ├── pos_payment_link.html
+│   │   │   └── terms.html
 │   │   ├── reminders/
 │   │   │   ├── card_notice.html
 │   │   │   ├── pay_box.html
@@ -350,10 +354,13 @@ frappe_paystack/
 │   │   ├── test_customer_emails.py
 │   │   ├── test_dashboard.py
 │   │   ├── test_dunning.py
+│   │   ├── test_email_markers.py
+│   │   ├── test_email_text.py
 │   │   ├── test_events.py
 │   │   ├── test_factories.py
 │   │   ├── test_health_cards.py
 │   │   ├── test_invoice_emails.py
+│   │   ├── test_isolation.py
 │   │   ├── test_late_fee_amendment.py
 │   │   ├── test_message_policy.py
 │   │   ├── test_migration.py
@@ -394,7 +401,9 @@ frappe_paystack/
 │   │   ├── customer_emails.py
 │   │   ├── customer_kind.py
 │   │   ├── dashboard.py
+│   │   ├── email_text.py
 │   │   ├── invoice_emails.py
+│   │   ├── isolation.py
 │   │   ├── late_fee_amendment.py
 │   │   ├── notification_settings.py
 │   │   ├── overdue_collection.py
@@ -481,7 +490,9 @@ frappe_paystack/
 │   ├── 008-payment-reminders.md
 │   ├── 009-dashboard-cards.md
 │   ├── 010-late-fee-amends-the-invoice.md
-│   └── 011-reminders-as-notifications.md
+│   ├── 011-reminders-as-notifications.md
+│   ├── 012-reminder-run-survives-a-failure.md
+│   └── 013-customer-emails-in-evergros-voice.md
 ├── .coveragerc
 ├── .dockerignore
 ├── .flake8

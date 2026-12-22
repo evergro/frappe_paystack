@@ -35,7 +35,7 @@ Frappe Paystack registers Paystack as a **Payment Gateway** in ERPNext, through 
   <img src="docs/images/guides/gateway-auto-charge-light.webp" alt="The Settlement section of the Paystack Gateway Setting with the settlement bank and fee accounts, the Auto Charge Subscription Invoices tick and a Collection Look-back of 60 days">
 </picture>
 
-- **Reminders and a late fee.** Overdue invoices get up to three reminders. The third cancels and amends an unpaid invoice with a **Late Fee** line. Customers who stay overdue are tagged **Service Paused**.
+- **Reminders and a late fee.** One failing invoice never stops the run. Every email subject names Evergro Landscapers and the invoice or receipt number. Overdue invoices get up to three reminders. The third cancels and amends an unpaid invoice with a **Late Fee** line. Customers who stay overdue are tagged **Service Paused**.
 
 <picture>
   <source srcset="docs/images/guides/gateway-payment-reminders-dark.webp" media="(prefers-color-scheme: dark)">

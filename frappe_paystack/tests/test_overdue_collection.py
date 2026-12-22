@@ -147,7 +147,7 @@ class TestOverdueCollection(InvoiceEmailTestCase):
                 overdue.send_overdue_notice(frappe.get_doc(doctype, name))
             html = mail.call_args.kwargs["message"]
 
-            self.assertIn(f"Your {word} below is overdue", html)
+            self.assertIn(f"Your {word} {name} is overdue", html)
             self.assertIn("at 12:00", html)
             self.assertNotIn("Pay Now", html)
             self.assertEqual(overdue.get_notice_date(doctype, name), getdate(today()))

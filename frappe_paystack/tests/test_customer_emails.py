@@ -3,7 +3,6 @@
 from unittest.mock import patch
 
 import frappe
-from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 from frappe_paystack.setup import (
     ERPNEXT_DEFAULT_MESSAGE,
@@ -32,7 +31,10 @@ from frappe_paystack.utils.customer_emails import (
     queue_payment_request_email,
     send_payment_request_email,
 )
+from frappe_paystack.utils.email_text import paystack_date, paystack_money
 from frappe_paystack.utils.payment_request import gateway_account
+
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 CUSTOMER_EMAIL = "invoice.customer@example.com"
 AUTO_CHARGE_COMPANIES = "frappe_paystack.utils.subscription.auto_charge_companies"
@@ -136,7 +138,7 @@ class TestPaymentRequestEmail(CustomerEmailTestCase):
 
         [request] = self.requests_for("Sales Invoice", self.invoice)
         self.assertEqual(
-            request.subject, f"Your invoice from {TEST_COMPANY} | {self.invoice}"
+            request.subject, f"Evergro Landscapers: Invoice {self.invoice} for your yard"
         )
         self.assertEqual(request.email_to, CUSTOMER_EMAIL)
         self.assertFalse(request.mute_email)
@@ -149,9 +151,9 @@ class TestPaymentRequestEmail(CustomerEmailTestCase):
         [email] = self.sent_emails()
         self.assertEqual(email["recipients"], CUSTOMER_EMAIL)
         self.assertEqual(
-            email["subject"], f"Your order from {TEST_COMPANY} | {self.order}"
+            email["subject"], f"Evergro Landscapers: Order {self.order} for your yard"
         )
-        self.assertIn("Confirm Your Service", email["message"])
+        self.assertIn("Confirm your booking", email["message"])
         self.assertIn("/paystack-checkout/", email["message"])
         self.assertEqual(len(email["attachments"]), 1)
 
@@ -310,11 +312,13 @@ class TestDefaultMessage(CustomerEmailTestCase):
     def test_invoice_message(self):
         message = self.render("Sales Invoice", self.invoice)
 
-        self.assertIn("Invoice Number:", message)
-        self.assertIn("1,000.00", message)
+        self.assertIn("Invoice number:", message)
+        self.assertIn("R1\u00a0000,00", message)
         self.assertIn("https://pay", message)
         self.assertIn("already paid", message)
-        self.assertIn("Warm regards", message)
+        self.assertIn("The Evergro Landscapers team", message)
+        for old_wording in ("Dear ", "Warm regards", "prompt settlement", "Subscription:"):
+            self.assertNotIn(old_wording, message)
         self.assertNotIn("Account Number", message)
 
     def test_only_a_real_discount_is_the_free_first_cut(self):
@@ -327,23 +331,40 @@ class TestDefaultMessage(CustomerEmailTestCase):
         message = frappe.render_template(
             default_payment_request_message(), context, restrict_globals=True
         )
-        self.assertNotIn("first cut is on us", message)
+        self.assertNotIn("first cut is free", message)
 
         doc.items[0].discount_amount = 50
         message = frappe.render_template(
             default_payment_request_message(), context, restrict_globals=True
         )
-        self.assertIn("first cut is on us", message)
+        self.assertIn("first cut is free", message)
+
+    def test_a_discount_on_a_later_invoice_is_not_the_free_first_cut(self):
+        earlier = SalesInvoiceFactory.create(rate=1000)
+        self.addCleanup(SalesInvoiceFactory.cleanup, earlier)
+        frappe.db.set_value("Sales Invoice", earlier, "subscription", "ACC-SUB-TEST")
+        self.addCleanup(frappe.db.set_value, "Sales Invoice", earlier, "subscription", None)
+        doc = frappe.get_doc("Sales Invoice", self.invoice)
+        doc.subscription = "ACC-SUB-TEST"
+        doc.items[0].discount_amount = 50
+
+        message = frappe.render_template(
+            default_payment_request_message(),
+            {"doc": doc, "payment_url": "https://pay"},
+            restrict_globals=True,
+        )
+
+        self.assertNotIn("first cut is free", message)
 
     def test_order_message_is_due_on_the_service_date(self):
         doc = frappe.get_doc("Sales Order", self.order)
         message = self.render("Sales Order", self.order)
 
-        self.assertIn("Confirm Your Service", message)
-        self.assertIn("Payment Due:", message)
-        self.assertIn(frappe.utils.formatdate(doc.delivery_date), message)
-        self.assertIn("800.00", message)
-        self.assertIn("Your detailed order is attached", message)
+        self.assertIn("Confirm your booking", message)
+        self.assertIn("Pay by:", message)
+        self.assertIn(paystack_date(doc.delivery_date), message)
+        self.assertIn("R800,00", message)
+        self.assertIn("Your order is attached", message)
 
     def test_message_survives_saving(self):
         """Saving the account in Desk keeps the template exactly as written."""
@@ -524,19 +545,16 @@ class TestPaymentReceipt(PaystackTestCase):
 
                 [receipt] = self.receipts_for(entry)
                 self.assertEqual(
-                    receipt.subject, f"Payment Received, Thank You | {entry}"
+                    receipt.subject, f"Evergro Landscapers: Receipt {entry} for your payment"
                 )
                 self.assertIn(CUSTOMER_EMAIL, receipt.recipients)
                 self.assertIn(self.invoice, receipt.content)
-                paid = frappe.get_doc("Payment Entry", entry).get_formatted(
-                    "paid_amount"
-                )
+                payment = frappe.get_doc("Payment Entry", entry)
+                paid = paystack_money(payment.paid_amount)
                 self.assertIn(paid, receipt.content)
                 self.assertIn(mode, receipt.content)
-                self.assertIn("Warm regards", receipt.content)
-                self.assertIn(
-                    "https://g.page/r/CfVHT0_brpCKEBM/review", receipt.content
-                )
+                self.assertIn("The Evergro Landscapers team", receipt.content)
+                self.assertNotIn("Warm regards", receipt.content)
 
     def test_cash_gets_no_receipt(self):
         self.assertEqual(self.receipts_for(self.deposit("Cash")), [])
@@ -561,3 +579,21 @@ class TestPaymentReceipt(PaystackTestCase):
             ensure_receipt_notification()
 
         self.assertEqual(frappe.db.get_value("Notification", name, "subject"), "Edited")
+
+
+class TestPaymentRequestEmailFailure(CustomerEmailTestCase):
+    """A commit inside the send released the savepoint, so the rollback raised MySQL 1305 (spec 012)."""
+
+    def test_a_lost_savepoint_is_logged_and_does_not_raise(self):
+        def commit_then_fail(*args, **kwargs):
+            frappe.db.sql("release savepoint payment_request_email")
+            raise frappe.ValidationError("down")
+
+        with patch(
+            "frappe_paystack.utils.customer_emails.build_payment_request", side_effect=commit_then_fail
+        ):
+            send_payment_request_email("Sales Invoice", self.invoice)
+
+        # The whole transaction rolled back, so the invoice is gone too and the log cannot point at it
+        title = f"Paystack payment request email failed: {self.invoice}"
+        self.assertTrue(frappe.db.exists("Error Log", {"method": title}))

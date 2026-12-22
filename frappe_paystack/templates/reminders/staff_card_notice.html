@@ -1,4 +1,5 @@
 {% set reminder = paystack_card_notice(doctype, name) %}
-<p>Dear {{ reminder.document.customer_name }},</p>
-<p>Your {{ "order" if doctype == "Sales Order" else "invoice" }} {{ name }} is overdue. As you agreed when you saved your card, we will charge it, and there is nothing for you to pay by hand.</p>
-<p>Your {{ reminder.card }} will be charged <strong>R{{ "{:,.2f}".format(reminder.payable_amount) }}</strong> on <strong>{{ reminder.charge_date }} at {{ reminder.charge_time }}</strong>. Want us to use a different card, or have a question about this charge? Please contact us before then.</p>
+<p>{{ paystack_greeting(reminder.document) }}</p>
+<p>Your {{ "order" if doctype == "Sales Order" else "invoice" }} {{ name }} is overdue. As you agreed when you saved your card, we will charge it, so there is nothing to pay by hand.</p>
+<p>Your {{ reminder.card }} will be charged <strong>{{ paystack_money(reminder.payable_amount) }}</strong> on <strong>{{ reminder.charge_date }} at {{ reminder.charge_time }}</strong>. Want us to use another card, or have a question about this charge? Tell us before then.</p>
+<p>The Evergro Landscapers team</p>

@@ -1,0 +1,2 @@
+{# The payment terms, in words, read from the settings. Context: doc (anything with a company). #}
+{% set terms = paystack_terms(doc.company) %}Please pay by the due date.{% if terms.reschedule_hours %} To move a visit, ask at least {{ terms.reschedule_hours }} hours before it.{% endif %}{% if terms.fee_days %} If an invoice is still unpaid {{ terms.fee_days }} days after its due date, we add a {{ terms.fee_percent }}% late fee. Visits go on hold when it is {{ terms.pause_days }} days overdue.{% endif %}

@@ -8,7 +8,7 @@ from typing import Any
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, formatdate, getdate, now_datetime
+from frappe.utils import add_days, getdate, now_datetime
 
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_emails import (
@@ -16,8 +16,8 @@ from frappe_paystack.utils.customer_emails import (
     PLAIN_INVOICE,
     customer_email,
     get_email_kind,
-    get_subject,
 )
+from frappe_paystack.utils.email_text import paystack_date, get_subject
 from frappe_paystack.utils.recorded_email import send_recorded_email
 from frappe_paystack.utils.subscription import COLLECTION_HOUR, collectable_card
 
@@ -52,7 +52,7 @@ def get_context(doc: Any, kind: str) -> dict:
         context.update(
             {
                 "card_description": get_card_description(doc),
-                "charge_date": formatdate(get_next_charge_date(doc)),
+                "charge_date": paystack_date(get_next_charge_date(doc)),
                 "charge_time": f"{COLLECTION_HOUR}:00",
             }
         )

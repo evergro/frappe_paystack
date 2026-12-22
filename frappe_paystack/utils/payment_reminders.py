@@ -5,11 +5,10 @@ The days, the fee percent and the switch are on Paystack Gateway Setting. ERPNex
 itself (`dunning_level` on the Overdue Payment row), so a reminder is never sent twice.
 """
 
-from contextlib import contextmanager
-from typing import Any
+from functools import partial
+from typing import Any, Callable
 
 import frappe
-from erpnext.accounts.doctype.dunning.dunning import get_payment_schedule_outstanding
 from frappe import _
 from frappe.utils import (
     add_days,
@@ -24,7 +23,7 @@ from frappe.utils import (
 
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_emails import customer_email
-from frappe_paystack.utils.customer_kind import is_commercial
+from frappe_paystack.utils.isolation import run_isolated
 from frappe_paystack.utils.late_fee_amendment import (
     amend_with_late_fee,
     has_late_fee_line,
@@ -47,8 +46,11 @@ from frappe_paystack.utils.subscription import (
     get_lookback_days,
 )
 
+from erpnext.accounts.doctype.dunning.dunning import get_payment_schedule_outstanding
+
 DUNNING = "Dunning"
 SAVEPOINT = "payment_reminder"
+PAUSE_SAVEPOINT = "service_pauses"
 LEVEL_DAY_FIELDS = (
     "first_reminder_days",
     "second_reminder_days",
@@ -343,62 +345,74 @@ def remind_with_amendment(doc: Any, settings: Any, recipient: str) -> str:
     return amended.name
 
 
-def send_payment_reminders() -> None:
-    """Remind every overdue invoice of the opted-in companies. A failure is logged against its invoice."""
+def remind_company(company: str) -> list[str]:
+    """Remind each overdue invoice of the company and return the names that failed."""
+    settings = get_reminder_settings(company)
+    failed = []
+    for invoice in get_due_invoices(company, settings):
+        if not remind_with_savepoint(invoice, settings):
+            failed.append(invoice)
+        # Keeps each invoice's reminder when a later one, or the job's time limit, stops the run
+        frappe.db.commit()  # nosemgrep - a scheduled job, not a document hook
+    return failed
+
+
+def remind_companies() -> list[str]:
+    failed = []
+    for company in get_reminder_companies():
+        failed += run_logged(company, partial(remind_company, company))
+    return failed
+
+
+def update_pauses() -> list[str]:
+    # Imported here because the pause reads this module's settings.
+    from frappe_paystack.utils.service_pause import update_service_pauses
+
+    with run_isolated(PAUSE_SAVEPOINT):
+        update_service_pauses()
+    frappe.db.commit()  # nosemgrep - a scheduled job, not a document hook
+    return []
+
+
+def run_logged(step: str, run: Callable[[], list[str]]) -> list[str]:
+    """Run one step of the job and answer what failed. A step that raises is logged and named."""
+    try:
+        return run()
+    except Exception:  # noqa: BLE001 - one failed step is logged and the others carry on
+        log_error_for(title=f"Paystack payment reminders failed: {step}", message=frappe.get_traceback())
+        frappe.db.commit()  # nosemgrep - a scheduled job, not a document hook
+        return [step]
+
+
+def send_payment_reminders() -> list[str]:
+    """Remind every overdue invoice of the opted-in companies and return what failed, by name.
+
+    A failure is logged against its invoice. The pauses run whatever happened before them (spec 012)."""
     session_user = frappe.session.user
     try:
         frappe.set_user(
             "Administrator"
         )  # nosemgrep - the scheduled job needs a system user
-        for company in get_reminder_companies():
-            settings = get_reminder_settings(company)
-            for invoice in get_due_invoices(company, settings):
-                remind_with_savepoint(invoice, settings)
-                # Keeps each invoice's reminder when a later one, or the job's time limit, stops the run
-                frappe.db.commit()  # nosemgrep - a scheduled job, not a document hook
-        # Imported here because the pause reads this module's settings.
-        from frappe_paystack.utils.service_pause import update_service_pauses
-
-        update_service_pauses()
+        # What the charges before us left open must survive the rollback of one invoice
+        frappe.db.commit()  # nosemgrep - a scheduled job, not a document hook
+        return run_logged("companies", remind_companies) + run_logged("service pauses", update_pauses)
     finally:
         frappe.set_user(
             session_user
         )  # nosemgrep - restores the caller the job started as
 
 
-@contextmanager
-def held_commits():
-    """Ignore commits inside the block, so one invoice's reminder is saved whole or not at all.
-
-    Every question to Paystack files an Integration Request, and Frappe commits it. Without this, an
-    invoice cancelled for its late fee stays cancelled when the replacement is then refused."""
-    commit = frappe.db.commit
-    frappe.db.commit = lambda *args, **kwargs: None
+def remind_with_savepoint(invoice: str, settings: Any) -> bool:
+    """Run one invoice's reminder so a failure rolls back only that invoice. Answers whether it worked."""
     try:
-        yield
-    finally:
-        frappe.db.commit = commit
-
-
-def roll_back_reminder() -> None:
-    try:
-        frappe.db.rollback(save_point=SAVEPOINT)
-    except Exception:  # noqa: BLE001 - the savepoint is gone, so drop the whole open transaction
-        frappe.db.rollback()
-
-
-def remind_with_savepoint(invoice: str, settings: Any) -> None:
-    """Run one invoice's reminder so a failure rolls back only that invoice."""
-    frappe.db.savepoint(SAVEPOINT)
-    try:
-        with held_commits():
+        with run_isolated(SAVEPOINT):
             remind_invoice(invoice, settings)
     except Exception:  # noqa: BLE001 - one failed reminder is logged and the run carries on
-        traceback = frappe.get_traceback()
-        roll_back_reminder()
         log_error_for(
             title=f"Paystack payment reminder failed: {invoice}",
-            message=traceback,
+            message=frappe.get_traceback(),
             reference_doctype=SALES_INVOICE,
             reference_name=invoice,
         )
+        return False
+    return True
