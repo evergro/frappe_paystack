@@ -64,6 +64,8 @@ LATER_PATCHES = (
     "frappe_paystack.patches.v15_0.receipt_condition_without_flags",
     "frappe_paystack.patches.v15_0.backfill_authorization_consent_from_newest_log",
     "frappe_paystack.patches.v15_0.remove_emoji_from_receipt_subject",
+    "frappe_paystack.patches.v15_0.refresh_email_wording",
+    "frappe_paystack.patches.v15_0.refresh_email_layout",
 )
 
 # The scheduled jobs written after the package move, which no former path names.
