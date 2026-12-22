@@ -9,6 +9,7 @@
 {% set is_subscription = doc.get("subscription") %}
 {% set terms = paystack_terms(doc.company) %}
 
+{% include "frappe_paystack/templates/emails/phone.html" %}
 <table border="0" width="100%" cellspacing="0" cellpadding="0" style="font-family: Verdana, Geneva, sans-serif; background-color: #f4f7f3; background-image: linear-gradient(#f4f7f3, #f4f7f3);">
   <tbody>
     <tr>
@@ -18,7 +19,7 @@
 
             <!-- HEADER -->
             <tr>
-              <td style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 20px 40px; border-radius: 12px 12px 0 0;">
+              <td class="paystack-gutter" style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 20px 40px; border-radius: 12px 12px 0 0;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
@@ -30,7 +31,7 @@
               </td>
             </tr>
             <tr>
-              <td style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 0 40px 20px 40px; text-align: center;">
+              <td class="paystack-gutter" style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 0 40px 20px 40px; text-align: center;">
                 <p style="color: #8bc53f; margin: 0; font-size: 13px; letter-spacing: 3px; text-transform: uppercase; font-weight: bold;">Professional Landscaping and Lawn Care</p>
               </td>
             </tr>
@@ -40,7 +41,7 @@
 
             <!-- TITLE + INTRO -->
             <tr>
-              <td style="padding: 35px 40px 20px 40px; text-align: left;">
+              <td class="paystack-gutter" style="padding: 35px 40px 20px 40px; text-align: left;">
                 <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">{% block title %}Your invoice{% endblock %}</h1>
                 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">{{ paystack_greeting(doc) }}</p>
                 {% block intro %}{% endblock %}
@@ -49,11 +50,11 @@
 
             <!-- SUMMARY BOX -->
             <tr>
-              <td style="padding: 0 40px 25px 40px;">
+              <td class="paystack-gutter" style="padding: 0 40px 25px 40px;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #f0f7ee; background-image: linear-gradient(#f0f7ee, #f0f7ee); border-left: 5px solid #073b24; padding: 20px 25px; border-radius: 0 8px 8px 0;">
+                      <td class="paystack-box" style="background-color: #f0f7ee; background-image: linear-gradient(#f0f7ee, #f0f7ee); border-left: 5px solid #073b24; padding: 20px 25px; border-radius: 0 8px 8px 0;">
                         <table border="0" width="100%" cellspacing="0" cellpadding="0">
                           <tbody>
                             <tr>
@@ -88,7 +89,7 @@
             <!-- SERVICES TABLE -->
             {% if doc.items %}
             <tr>
-              <td style="padding: 0 40px 25px 40px; text-align: left;">
+              <td class="paystack-gutter" style="padding: 0 40px 25px 40px; text-align: left;">
                 <h2 style="color: #073b24; margin: 0 0 15px 0; font-size: 18px; font-weight: bold;">What this invoice is for</h2>
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
@@ -124,11 +125,11 @@
             {% if has_pdf %}
             <!-- PDF NOTE -->
             <tr>
-              <td style="padding: 0 40px 25px 40px;">
+              <td class="paystack-gutter" style="padding: 0 40px 25px 40px;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #e8f5e9; background-image: linear-gradient(#e8f5e9, #e8f5e9); border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
+                      <td class="paystack-box" style="background-color: #e8f5e9; background-image: linear-gradient(#e8f5e9, #e8f5e9); border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
                         <p style="color: #2e7d32; font-size: 14px; margin: 0;"><strong>Your invoice is attached to this email as a PDF</strong></p>
                       </td>
                     </tr>
@@ -139,12 +140,12 @@
             {% endif %}
 
             <tr>
-              <td style="padding: 0 40px;"><hr style="border: none; border-top: 1px solid #e0e0e0; margin: 0;" /></td>
+              <td class="paystack-gutter" style="padding: 0 40px;"><hr style="border: none; border-top: 1px solid #e0e0e0; margin: 0;" /></td>
             </tr>
 
             <!-- QUESTIONS -->
             <tr>
-              <td style="padding: 25px 40px 20px 40px; text-align: left;">
+              <td class="paystack-gutter" style="padding: 25px 40px 20px 40px; text-align: left;">
                 <h2 style="color: #073b24; margin: 0 0 15px 0; font-size: 18px; font-weight: bold;">Questions about your invoice?</h2>
                 <table border="0" cellspacing="0" cellpadding="0">
                   <tbody>
@@ -161,11 +162,11 @@
 
             <!-- TERMS -->
             <tr>
-              <td style="padding: 0 40px 25px 40px;">
+              <td class="paystack-gutter" style="padding: 0 40px 25px 40px;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); padding: 15px 20px; border-radius: 8px; text-align: left;">
+                      <td class="paystack-box" style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); padding: 15px 20px; border-radius: 8px; text-align: left;">
                         <p style="color: #666666; font-size: 11px; line-height: 1.7; margin: 0;"><strong>Good to know:</strong> {% block terms %}{% endblock %}</p>
                       </td>
                     </tr>
@@ -175,7 +176,7 @@
             </tr>
 
             <tr>
-              <td style="padding: 10px 40px 0px 40px; text-align: left;">
+              <td class="paystack-gutter" style="padding: 10px 40px 0px 40px; text-align: left;">
                 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0;">Thank you for choosing Evergro Landscapers.</p>
               </td>
             </tr>
@@ -194,15 +195,15 @@
         <table border="0" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; background-image: linear-gradient(#ffffff, #ffffff);">
           <tbody>
             <tr>
-              <td style="padding: 10px 40px 25px 40px; text-align: left;">
-                <div style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); border-radius: 10px; border-left: 4px solid #073b24; padding: 20px;">
+              <td class="paystack-gutter" style="padding: 10px 40px 25px 40px; text-align: left;">
+                <div class="paystack-box" style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); border-radius: 10px; border-left: 4px solid #073b24; padding: 20px;">
                   <table border="0" width="100%" cellspacing="0" cellpadding="0">
                     <tbody>
                       <tr>
-                        <td width="65" valign="top">
+                        <td class="paystack-stack" width="65" valign="top">
                           <div style="width: 55px; height: 55px; background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); border-radius: 50%; text-align: center; line-height: 55px; color: #ffffff; font-size: 20px; font-weight: bold;">EL</div>
                         </td>
-                        <td valign="middle" style="padding-left: 15px;">
+                        <td class="paystack-stack" valign="middle" style="padding-left: 15px;">
                           <div style="font-weight: bold; color: #000000; font-size: 16px;">The Evergro Landscapers team</div>
                           <div style="color: #666666; font-size: 13px; margin: 3px 0;">Your friendly neighbourhood landscaper</div>
                           <a style="color: #073b24; text-decoration: none; font-size: 13px; font-weight: bold;" href="https://landscapers.evergro.co.za">www.landscapers.evergro.co.za</a>
@@ -214,7 +215,7 @@
               </td>
             </tr>
             <tr>
-              <td style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 30px 40px; border-radius: 10px 10px 0 0; text-align: center;">
+              <td class="paystack-gutter" style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 30px 40px; border-radius: 10px 10px 0 0; text-align: center;">
                 <p style="color: #ffffff; font-size: 18px; font-weight: bold; margin: 0 0 5px 0;">Evergro Landscapers</p>
                 <p style="color: #8bc53f; font-size: 12px; margin: 0 0 15px 0; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">Professional Landscaping and Lawn Care</p>
                 <p style="color: #cccccc; font-size: 12px; margin: 0 0 15px 0; line-height: 1.6;">66 HF Verwoerd St, Heidelberg, Gauteng, 1441<br />Phone: 082 925 4447 | hello@landscapers.evergro.co.za</p>

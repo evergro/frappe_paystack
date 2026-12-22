@@ -58,7 +58,11 @@ def is_unedited(text: str | None, versions: list[str]) -> bool:
 def refresh_field(doctype: str, name: str, field: str, new_text: str, versions: list[str]) -> None:
     if not frappe.db.exists(doctype, name):
         return
-    if not is_unedited(frappe.db.get_value(doctype, name, field), versions):
+    stored = frappe.db.get_value(doctype, name, field)
+    # A later run, or the other patch that reads these files, finds the new text already there
+    if get_hash(stored) == get_hash(new_text):
+        return
+    if not is_unedited(stored, versions):
         # Edited in Desk: the deploy log names it so staff can copy the new wording by hand
         print(f"refresh_email_wording: kept the edited {field} of {doctype} {name}")
         return
