@@ -38,7 +38,6 @@ from frappe_paystack.utils.overdue_collection import (
 from frappe_paystack.utils.reminder_notices import REMINDER_METHODS, open_pay_link, set_recipient
 from frappe_paystack.utils.subscription import (
     COLLECTABLE_STATUSES,
-    COLLECTION_LIMIT,
     GATEWAY_DOCTYPE,
     PAYMENT_LOG,
     SALES_INVOICE,
@@ -102,7 +101,6 @@ def get_due_invoices(company: str, settings: Any) -> list[str]:
         },
         pluck="name",
         order_by="due_date asc",
-        limit=COLLECTION_LIMIT,
     )
 
 
