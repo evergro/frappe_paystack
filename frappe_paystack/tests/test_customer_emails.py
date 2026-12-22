@@ -3,7 +3,6 @@
 from unittest.mock import patch
 
 import frappe
-from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 from frappe_paystack.setup import (
     ERPNEXT_DEFAULT_MESSAGE,
@@ -33,6 +32,8 @@ from frappe_paystack.utils.customer_emails import (
     send_payment_request_email,
 )
 from frappe_paystack.utils.payment_request import gateway_account
+
+from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
 CUSTOMER_EMAIL = "invoice.customer@example.com"
 AUTO_CHARGE_COMPANIES = "frappe_paystack.utils.subscription.auto_charge_companies"
@@ -561,3 +562,21 @@ class TestPaymentReceipt(PaystackTestCase):
             ensure_receipt_notification()
 
         self.assertEqual(frappe.db.get_value("Notification", name, "subject"), "Edited")
+
+
+class TestPaymentRequestEmailFailure(CustomerEmailTestCase):
+    """A commit inside the send released the savepoint, so the rollback raised MySQL 1305 (spec 012)."""
+
+    def test_a_lost_savepoint_is_logged_and_does_not_raise(self):
+        def commit_then_fail(*args, **kwargs):
+            frappe.db.sql("release savepoint payment_request_email")
+            raise frappe.ValidationError("down")
+
+        with patch(
+            "frappe_paystack.utils.customer_emails.build_payment_request", side_effect=commit_then_fail
+        ):
+            send_payment_request_email("Sales Invoice", self.invoice)
+
+        # The whole transaction rolled back, so the invoice is gone too and the log cannot point at it
+        title = f"Paystack payment request email failed: {self.invoice}"
+        self.assertTrue(frappe.db.exists("Error Log", {"method": title}))

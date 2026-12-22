@@ -8,6 +8,7 @@ whose merchant opted in.
 from typing import Any, Optional
 
 import frappe
+from frappe import _
 from frappe.utils import add_days, nowdate
 
 from frappe_paystack.api import charge_saved_card
@@ -165,6 +166,10 @@ def collect_subscription_payments() -> None:
         # After the charges, so a card that was declined today is reminded about today (spec 008).
         from frappe_paystack.utils.payment_reminders import send_payment_reminders
 
-        send_payment_reminders()
+        failed = send_payment_reminders()
     finally:
         frappe.set_user(session_user)  # nosemgrep - restores the caller the job started as
+    # After everything ran, so the Scheduled Job Log shows Failed while no customer waits on it (spec 012).
+    if failed:
+        frappe.db.commit()  # nosemgrep - keeps the Error Logs through the scheduler's rollback
+        frappe.throw(_("Payment reminders failed for: {0}").format(", ".join(failed)))
