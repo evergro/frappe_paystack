@@ -106,5 +106,11 @@ jinja = {
         "frappe_paystack.utils.printing.paystack_invoice_lines",
         "frappe_paystack.utils.reminder_notices.paystack_reminder",
         "frappe_paystack.utils.reminder_notices.paystack_card_notice",
+        "frappe_paystack.utils.email_text.paystack_money",
+        "frappe_paystack.utils.email_text.paystack_date",
+        "frappe_paystack.utils.email_text.paystack_greeting",
+        "frappe_paystack.utils.email_text.paystack_place",
+        "frappe_paystack.utils.email_text.paystack_terms",
+        "frappe_paystack.utils.email_text.paystack_is_first_cut",
     ]
 }

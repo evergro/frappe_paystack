@@ -215,8 +215,8 @@ class PaystackRefundLog(Document):
                 queue="short",
                 timeout=300,
                 recipients=[recipient],
-                subject=_("Refund Receipt - {0}").format(self.name),
-                message=_("A refund of {0} has been processed. Your receipt is attached.").format(
+                subject=_("Evergro Landscapers: Refund receipt {0}").format(self.name),
+                message=_("We have refunded {0}. Your receipt is attached. Thank you.").format(
                     fmt_money(self.refund_amount, currency=self.currency)
                 ),
                 reference_doctype=REFUND_LOG_DOCTYPE,

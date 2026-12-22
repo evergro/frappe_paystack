@@ -3,12 +3,12 @@
 {% set doc = reminder.invoice %}
 {% set payable_amount = reminder.payable_amount %}
 
-{% block title %}Payment Reminder {% endblock %}
+{% block title %}Invoice {{ doc.name }}{% endblock %}
 
 {% block intro %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your invoice below is now {{ reminder.overdue_days }} days overdue. Please pay it as soon as you can. A {{ reminder.fee_percent }}% late fee is added to an invoice that is still unpaid {{ reminder.fee_days }} days after its due date.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Invoice {{ doc.name }} is now {{ reminder.overdue_days }} days overdue. Please pay it as soon as you can. If it is still unpaid {{ reminder.fee_days }} days after its due date, we add a {{ reminder.fee_percent }}% late fee. If something looks wrong, reply to this email and we will sort it out.</p>
 {% endblock %}
 
 {% block notice %}{% include "frappe_paystack/templates/reminders/pay_box.html" %}{% endblock %}
 
-{% block terms %}{% if reminder.pay_url %}Payment is due by the date specified.{% else %}Payment is due by the date specified via EFT &ndash; please use your invoice number as reference.{% endif %} A 48-hour notice is required to reschedule services. Accounts overdue by {{ reminder.fee_days }}+ days incur a {{ reminder.fee_percent }}% late fee. Service pauses after {{ reminder.pause_days }} days overdue.{% endblock %}
+{% block terms %}{% include "frappe_paystack/templates/emails/terms.html" %}{% endblock %}

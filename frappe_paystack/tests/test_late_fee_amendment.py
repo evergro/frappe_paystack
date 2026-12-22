@@ -343,9 +343,9 @@ class TestLinksAndEmail(AmendmentTestCase):
         text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", kwargs["message"]))
 
         self.assertIn(amended, kwargs["subject"])
-        self.assertIn(f"{amended}, replaces {self.invoice}", text.replace(" ,", ","))
-        self.assertIn("Late fee (10%): R100.00", text)
-        self.assertIn("Total to pay: R1,100.00", text)
+        self.assertIn(f"{amended}, which replaces {self.invoice}", text.replace(" ,", ","))
+        self.assertIn("Late fee (10%): R100,00", text)
+        self.assertIn("Total to pay: R1 100,00", text)
         self.assertFalse(self.attach_print.called)
 
     def test_a_customer_who_switched_reminders_off_gets_the_amendment_but_no_email(self):

@@ -338,13 +338,13 @@ class TestReminderEmail(ReminderTestCase):
         kwargs = self.send_level(1)
 
         self.assertIn("/paystack-checkout/", kwargs["message"])
-        self.assertIn("PAY NOW", kwargs["message"])
+        self.assertIn("Pay now", kwargs["message"])
         # A reminder carries no PDF (spec 061 Decision 35)
         self.assertFalse(kwargs.get("attachments"))
         self.assertNotIn("attached to this email", kwargs["message"])
         self.assertEqual(kwargs["reference_doctype"], "Dunning")
         self.assertIn(self.invoice, kwargs["subject"])
-        self.assertIn("Reminder", kwargs["subject"])
+        self.assertTrue(kwargs["subject"].startswith("Evergro Landscapers: "))
 
     def test_the_pay_link_bills_the_dunning_total(self):
         kwargs = self.send_level(3)
@@ -367,7 +367,8 @@ class TestReminderEmail(ReminderTestCase):
             kwargs = self.send_level(1) if level == 1 else self.next_level(level)
             subjects.append(kwargs["subject"])
         self.assertEqual(len(set(subjects)), 3)
-        self.assertIn("late fee applies", subjects[2])
+        self.assertTrue(all(subject.startswith("Evergro Landscapers: ") for subject in subjects))
+        self.assertIn("Late fee added", subjects[2])
 
     def next_level(self, level: int) -> dict:
         self.make_overdue((3, 7, 14)[level - 1])
@@ -378,8 +379,8 @@ class TestReminderEmail(ReminderTestCase):
     def test_the_third_reminder_shows_the_fee_and_the_total(self):
         text = self.text_of(self.send_level(3))
 
-        self.assertIn("Late fee (10%): R100.00", text)
-        self.assertIn("Total to pay: R1,100.00", text)
+        self.assertIn("Late fee (10%): R100,00", text)
+        self.assertIn("Total to pay: R1 100,00", text)
 
     def test_the_first_reminder_shows_no_fee(self):
         self.assertNotIn("Late fee (", self.text_of(self.send_level(1)))
@@ -390,11 +391,9 @@ class TestReminderEmail(ReminderTestCase):
         text = self.text_of(kwargs)
 
         self.assertNotIn("paystack-checkout", kwargs["message"])
-        self.assertNotIn("PAY NOW", kwargs["message"])
-        self.assertIn(
-            f"use your invoice number, {self.invoice}, as the payment reference", text
-        )
-        self.assertIn("Total to pay: R1,100.00", text)
+        self.assertNotIn("Pay now", kwargs["message"])
+        self.assertIn(f"use {self.invoice} as the payment reference", text)
+        self.assertIn("Total to pay: R1 100,00", text)
         self.assertFalse(kwargs.get("attachments"))
         self.assertFalse(
             frappe.db.exists("Paystack Payment Log", {"linked_doctype": "Dunning"})
@@ -404,7 +403,8 @@ class TestReminderEmail(ReminderTestCase):
         text = self.text_of(self.send_level(1))
 
         self.assertIn(
-            "Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue.",
+            "If an invoice is still unpaid 14 days after its due date, we add a 10% late fee. "
+            "Visits go on hold when it is 14 days overdue.",
             text,
         )
 

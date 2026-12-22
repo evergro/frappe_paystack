@@ -14,6 +14,7 @@ from frappe import _
 from frappe_paystack.api import get_payable_amount
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.customer_kind import is_commercial
+from frappe_paystack.utils.email_text import get_subject
 from frappe_paystack.utils.isolation import run_isolated
 from frappe_paystack.utils.payment_request import (
     build_payment_request,
@@ -147,15 +148,6 @@ def email_payment_request(doctype: str, name: str) -> None:
         )
         return
     build_payment_request(doc, amount, recipient, send_email=True, subject=get_subject(doc))
-
-
-def get_subject(doc: Any) -> str:
-    """Return the email subject for a document, naming the company and the document."""
-    if doc.doctype == SALES_ORDER:
-        template = _("Your order from {0} | {1}")
-    else:
-        template = _("Your invoice from {0} | {1}")
-    return template.format(doc.company, doc.name)
 
 
 def customer_email(doc: Any) -> str | None:

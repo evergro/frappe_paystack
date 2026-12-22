@@ -11,20 +11,11 @@
 {# Amount requested: what is still unpaid on the document #}
 {% set amount_due = doc.outstanding_amount if is_invoice else doc.grand_total - (doc.advance_paid or 0) %}
 
-{# Does this document carry any discount? #}
-{% set ns = namespace(has_discount=false) %}
-{% for item in doc.items %}
-  {% if (item.discount_amount or 0) > 0 or (item.discount_percentage or 0) > 0 %}
-    {% set ns.has_discount = true %}
-  {% endif %}
-{% endfor %}
-{% if (doc.discount_amount or 0) > 0 or (doc.additional_discount_percentage or 0) > 0 %}
-  {% set ns.has_discount = true %}
-{% endif %}
-
-{# Subscription invoice that has a discount = first free cut #}
+{# The free first cut: only a plan's first invoice with the offer's discount on its lines #}
 {% set is_subscription = is_invoice and doc.get("subscription") %}
-{% set first_free_cut = is_subscription and ns.has_discount %}
+{% set first_free_cut = paystack_is_first_cut(doc) %}
+{% set place = paystack_place(doc) %}
+{% set terms = paystack_terms(doc.company) %}
 
 <table border="0" width="100%" cellspacing="0" cellpadding="0" style="font-family: Verdana, Geneva, sans-serif; background-color: #f4f7f3; background-image: linear-gradient(#f4f7f3, #f4f7f3);">
   <tbody>
@@ -59,21 +50,19 @@
             <tr>
               <td style="padding: 35px 40px 20px 40px; text-align: left;">
                 {% if is_order %}
-                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">Confirm Your Service </h1>
+                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">Confirm your booking</h1>
                 {% else %}
-                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">Invoice </h1>
+                <h1 style="color: #073b24; margin: 0 0 25px 0; font-size: 26px; font-weight: bold;">Your invoice</h1>
                 {% endif %}
 
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Dear {{ doc.customer_name }},</p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">{{ paystack_greeting(doc) }}</p>
 
                 {% if is_order %}
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Thank you for choosing Evergro Landscapers. We're looking forward to taking care of your lawn and garden.</p>
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Please review your service details below, then complete the secure payment to confirm your booking.</p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Thank you for choosing Evergro Landscapers. One last step: pay {{ paystack_money(amount_due) }} to confirm your booking for {{ paystack_date(doc.delivery_date) }}.</p>
                 {% elif first_free_cut %}
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Thank you for choosing Evergro Landscapers for your lawn and garden maintenance. We're excited to keep your outdoor space looking its best, week after week.</p>
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Please review your invoice below and complete your first secure payment to activate your plan.</p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Here is your first invoice, {{ doc.name }}. Pay {{ paystack_money(amount_due) }} to start your plan, and we will look after your {{ place }}.</p>
                 {% else %}
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Thank you for choosing Evergro Landscapers for your landscaping needs. Please find your invoice below.</p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Here is your invoice {{ doc.name }} for {{ paystack_money(amount_due) }}, due {{ paystack_date(doc.due_date) }}. Thank you for letting us look after your {{ place }}.</p>
                 {% endif %}
               </td>
             </tr>
@@ -89,53 +78,47 @@
                           <tbody>
                             {% if is_order %}
                             <tr>
-                              <td style="padding: 8px 0; color: #073b24; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px;" colspan="2">Service Summary</td>
+                              <td style="padding: 8px 0; color: #073b24; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px;" colspan="2">Booking summary</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Sales Order:</strong></td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Order number:</strong></td>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ doc.name }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Scheduled Service Date:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ frappe.utils.formatdate(doc.delivery_date) }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Service date:</strong></td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ paystack_date(doc.delivery_date) }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Payment Due:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ frappe.utils.formatdate(doc.delivery_date) }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Pay by:</strong></td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ paystack_date(doc.delivery_date) }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Total Order Value:</strong></td>
-                              <td style="padding: 8px 0; color: #073b24; font-size: 15px; font-weight: bold;">R{{ "{:,.2f}".format(doc.grand_total) }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Order total:</strong></td>
+                              <td style="padding: 8px 0; color: #073b24; font-size: 15px; font-weight: bold;">{{ paystack_money(doc.grand_total) }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 12px 0 8px 0; color: #333333; font-size: 14px; border-top: 1px dashed #cccccc;"><strong>Payment Requested:</strong></td>
-                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc;">R{{ "{:,.2f}".format(amount_due) }}</td>
+                              <td style="padding: 12px 0 8px 0; color: #333333; font-size: 14px; border-top: 1px dashed #cccccc;"><strong>To pay now:</strong></td>
+                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc;">{{ paystack_money(amount_due) }}</td>
                             </tr>
                             {% else %}
                             <tr>
-                              <td style="padding: 8px 0; color: #073b24; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px;" colspan="2">Invoice Summary</td>
+                              <td style="padding: 8px 0; color: #073b24; font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 1.5px;" colspan="2">Invoice summary</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Invoice Number:</strong></td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Invoice number:</strong></td>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ doc.name }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Invoice Date:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ frappe.utils.formatdate(doc.posting_date) }}</td>
-                            </tr>
-                            {% if is_subscription %}
-                            <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Subscription:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ doc.subscription }}</td>
-                            </tr>
-                            {% endif %}
-                            <tr>
-                              <td style="padding: 12px 0 8px 0; color: #333333; font-size: 14px; border-top: 1px dashed #cccccc;"><strong>Amount Due:</strong></td>
-                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc;">R{{ "{:,.2f}".format(amount_due) }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Invoice date:</strong></td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ paystack_date(doc.posting_date) }}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Due Date:</strong></td>
-                              <td style="padding: 8px 0; color: #d32f2f; font-size: 14px; font-weight: bold;">{{ frappe.utils.formatdate(doc.due_date) }}</td>
+                              <td style="padding: 12px 0 8px 0; color: #333333; font-size: 14px; border-top: 1px dashed #cccccc;"><strong>Still to pay:</strong></td>
+                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc;">{{ paystack_money(amount_due) }}</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Due:</strong></td>
+                              <td style="padding: 8px 0; color: #d32f2f; font-size: 14px; font-weight: bold;">{{ paystack_date(doc.due_date) }}</td>
                             </tr>
                             {% endif %}
                           </tbody>
@@ -155,7 +138,7 @@
                   <tbody>
                     <tr>
                       <td style="background-color: #e8f5e9; background-image: linear-gradient(#e8f5e9, #e8f5e9); border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
-                        <p style="color: #2e7d32; font-size: 14px; line-height: 1.6; margin: 0;"><strong>Your first cut is on us!</strong><br />The discount on this invoice is your free first cut. Your regular monthly amount applies from your next invoice.</p>
+                        <p style="color: #2e7d32; font-size: 14px; line-height: 1.6; margin: 0;"><strong>Your first cut is free.</strong><br />The discount on this invoice is your free first cut. Your normal amount applies from your next invoice.</p>
                       </td>
                     </tr>
                   </tbody>
@@ -168,7 +151,7 @@
             {% if doc.items %}
             <tr>
               <td style="padding: 0 40px 25px 40px; text-align: left;">
-                <h2 style="color: #073b24; margin: 0 0 15px 0; font-size: 18px; font-weight: bold;">{% if is_order %}Quoted Services{% else %}Services Rendered{% endif %}</h2>
+                <h2 style="color: #073b24; margin: 0 0 15px 0; font-size: 18px; font-weight: bold;">{% if is_order %}What we will do{% else %}What this invoice is for{% endif %}</h2>
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr style="background-color: #f9f9f9; background-image: linear-gradient(#f9f9f9, #f9f9f9); border-bottom: 2px solid #073b24;">
@@ -178,18 +161,18 @@
                     {% for item in paystack_invoice_lines(doc) %}
                     <tr style="border-bottom: 1px solid #dddddd;">
                       <td style="padding: 12px 15px; color: #333333; font-size: 14px;">{{ item.item_name }}</td>
-                      <td style="padding: 12px 15px; color: #333333; font-size: 14px; text-align: right;">R{{ "{:,.2f}".format(item.amount) }}</td>
+                      <td style="padding: 12px 15px; color: #333333; font-size: 14px; text-align: right;">{{ paystack_money(item.amount) }}</td>
                     </tr>
                     {% endfor %}
                     {% if (doc.discount_amount or 0) > 0 %}
                     <tr style="border-bottom: 1px solid #dddddd;">
                       <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px;">Discount</td>
-                      <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px; text-align: right;">-R{{ "{:,.2f}".format(doc.discount_amount) }}</td>
+                      <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px; text-align: right;">-{{ paystack_money(doc.discount_amount) }}</td>
                     </tr>
                     {% endif %}
                     <tr style="background-color: #f0f7ee; background-image: linear-gradient(#f0f7ee, #f0f7ee);">
-                      <td style="padding: 12px 15px; color: #073b24; font-size: 14px; font-weight: bold;">{% if is_order %}TOTAL ORDER{% else %}TOTAL{% endif %}</td>
-                      <td style="padding: 12px 15px; color: #073b24; font-size: 18px; font-weight: bold; text-align: right;">R{{ "{:,.2f}".format(doc.grand_total) }}</td>
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 14px; font-weight: bold;">{% if is_order %}Order total{% else %}Total{% endif %}</td>
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 18px; font-weight: bold; text-align: right;">{{ paystack_money(doc.grand_total) }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -204,16 +187,16 @@
                   <tbody>
                     <tr>
                       <td style="background-color: #fff9d9; background-image: linear-gradient(#fff9d9, #fff9d9); border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
-                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">Secure Payment</h2>
+                        <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">Pay now</h2>
                         {% if is_order %}
-                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Click below to open the secure checkout and pay to confirm your scheduled service.</p>
+                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Pay {{ paystack_money(amount_due) }} by card with Paystack to confirm your booking.</p>
                         {% elif is_subscription %}
-                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Click below to open the secure checkout and complete your payment{% if first_free_cut %} to activate your plan{% endif %}.</p>
+                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Pay {{ paystack_money(amount_due) }} by card with Paystack{% if first_free_cut %} to start your plan{% endif %}.</p>
                         {% else %}
-                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Click below to open the secure checkout and pay your invoice.</p>
+                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Pay {{ paystack_money(amount_due) }} by card with Paystack.</p>
                         {% endif %}
                         <a style="display: inline-block; background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); color: #ffffff; text-decoration: none; padding: 15px 25px; border-radius: 6px; font-size: 14px; font-weight: bold; letter-spacing: 0.5px;" href="{{ payment_url }}" target="_blank" rel="noopener noreferrer">{% if is_order %}CONFIRM SCHEDULE &amp; PAY{% else %}PAY NOW{% endif %}</a>
-                        <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 18px 0 0 0;">Secure online payment. If you have already paid, please ignore this email.</p>
+                        <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 18px 0 0 0;">If you have already paid, thank you, and please ignore this email.</p>
                       </td>
                     </tr>
                   </tbody>
@@ -228,7 +211,7 @@
                   <tbody>
                     <tr>
                       <td style="background-color: #e8f5e9; background-image: linear-gradient(#e8f5e9, #e8f5e9); border: 2px solid #4caf50; padding: 15px 20px; border-radius: 10px; text-align: center;">
-                        <p style="color: #2e7d32; font-size: 14px; margin: 0;"><strong>Your detailed {% if is_order %}order{% else %}invoice{% endif %} is attached to this email as a PDF</strong></p>
+                        <p style="color: #2e7d32; font-size: 14px; margin: 0;"><strong>Your {% if is_order %}order{% else %}invoice{% endif %} is attached to this email as a PDF</strong></p>
                       </td>
                     </tr>
                   </tbody>
@@ -243,7 +226,7 @@
             <!-- QUESTIONS -->
             <tr>
               <td style="padding: 25px 40px 20px 40px; text-align: left;">
-                <h2 style="color: #073b24; margin: 0 0 15px 0; font-size: 18px; font-weight: bold;">Questions About Your {% if is_order %}Booking{% else %}Invoice{% endif %}?</h2>
+                <h2 style="color: #073b24; margin: 0 0 15px 0; font-size: 18px; font-weight: bold;">Questions about your {% if is_order %}booking{% else %}invoice{% endif %}?</h2>
                 <table border="0" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
@@ -265,9 +248,9 @@
                     <tr>
                       <td style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); padding: 15px 20px; border-radius: 8px; text-align: left;">
                         {% if is_order %}
-                        <p style="color: #666666; font-size: 11px; line-height: 1.7; margin: 0;"><strong>Important:</strong> Your booking is only confirmed once payment is completed through the secure link above. A 48-hour notice is required to reschedule services &ndash; please contact Evergro before your appointment.</p>
+                        <p style="color: #666666; font-size: 11px; line-height: 1.7; margin: 0;"><strong>Good to know:</strong> Your booking is confirmed once the payment goes through.{% if terms.reschedule_hours %} To move a visit, ask at least {{ terms.reschedule_hours }} hours before it.{% endif %}</p>
                         {% else %}
-                        <p style="color: #666666; font-size: 11px; line-height: 1.7; margin: 0;"><strong>Terms &amp; Conditions:</strong> Payment is due by the date specified. A 48-hour notice is required to reschedule services. Accounts overdue by 14+ days incur a 10% late fee. Service pauses after 14 days overdue.</p>
+                        <p style="color: #666666; font-size: 11px; line-height: 1.7; margin: 0;"><strong>Good to know:</strong> {% include "frappe_paystack/templates/emails/terms.html" %}</p>
                         {% endif %}
                       </td>
                     </tr>
@@ -278,7 +261,7 @@
 
             <tr>
               <td style="padding: 10px 40px 0px 40px; text-align: left;">
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0;">Thank you for your continued trust in Evergro Landscapers. We appreciate your business! </p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0;">Thank you for choosing Evergro Landscapers.</p>
               </td>
             </tr>
           </tbody>
@@ -297,7 +280,7 @@
           <tbody>
             <tr>
               <td style="padding: 10px 40px 25px 40px; text-align: left;">
-                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 15px 0;">Warm regards,</p>
+                <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 15px 0;"></p>
                 <div style="background-color: #f5f5f5; background-image: linear-gradient(#f5f5f5, #f5f5f5); border-radius: 10px; border-left: 4px solid #073b24; padding: 20px;">
                   <table border="0" width="100%" cellspacing="0" cellpadding="0">
                     <tbody>
@@ -306,8 +289,8 @@
                           <div style="width: 55px; height: 55px; background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); border-radius: 50%; text-align: center; line-height: 55px; color: #ffffff; font-size: 20px; font-weight: bold;">EL</div>
                         </td>
                         <td valign="middle" style="padding-left: 15px;">
-                          <div style="font-weight: bold; color: #000000; font-size: 16px;">The Evergro Landscapers Team</div>
-                          <div style="color: #666666; font-size: 13px; margin: 3px 0;">Your Friendly Neighborhood Landscapers</div>
+                          <div style="font-weight: bold; color: #000000; font-size: 16px;">The Evergro Landscapers team</div>
+                          <div style="color: #666666; font-size: 13px; margin: 3px 0;">Your friendly neighbourhood landscaper</div>
                           <a style="color: #073b24; text-decoration: none; font-size: 13px; font-weight: bold;" href="https://landscapers.evergro.co.za">www.landscapers.evergro.co.za</a>
                         </td>
                       </tr>
@@ -319,7 +302,7 @@
             <tr>
               <td style="background-color: #073b24; background-image: linear-gradient(#073b24, #073b24); padding: 30px 40px; border-radius: 10px 10px 0 0; text-align: center;">
                 <p style="color: #ffffff; font-size: 18px; font-weight: bold; margin: 0 0 5px 0;">Evergro Landscapers</p>
-                <p style="color: #8bc53f; font-size: 12px; margin: 0 0 15px 0; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">Professional Landscaping and Garden Maintenance</p>
+                <p style="color: #8bc53f; font-size: 12px; margin: 0 0 15px 0; letter-spacing: 2px; text-transform: uppercase; font-weight: bold;">Professional Landscaping and Lawn Care</p>
                 <p style="color: #cccccc; font-size: 12px; margin: 0 0 15px 0; line-height: 1.6;">66 HF Verwoerd St, Heidelberg, Gauteng, 1441<br />Phone: 082 925 4447 | hello@landscapers.evergro.co.za</p>
                 <div style="padding-bottom: 10px;">
                   <a href="https://facebook.com/evergrolandscapers" style="text-decoration: none; margin: 0 8px;"><img src="https://img.icons8.com/?size=100&amp;id=118467&amp;format=png&amp;color=FFFFFF" width="28" height="28" style="border: 0;" alt="Facebook" /></a>

@@ -3,12 +3,12 @@
 {% set doc = reminder.invoice %}
 {% set payable_amount = reminder.payable_amount %}
 
-{% block title %}Payment Reminder {% endblock %}
+{% block title %}Invoice {{ doc.name }}{% endblock %}
 
 {% block intro %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">This is a friendly reminder that your invoice below is {{ reminder.overdue_days }} days overdue. If you have already paid, thank you, and please ignore this email.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">A friendly reminder: invoice {{ doc.name }} for {{ paystack_money(payable_amount) }} was due on {{ paystack_date(doc.due_date) }} and is now {{ reminder.overdue_days }} days overdue. If you have already paid, thank you, and please ignore this email.</p>
 {% endblock %}
 
 {% block notice %}{% include "frappe_paystack/templates/reminders/pay_box.html" %}{% endblock %}
 
-{% block terms %}{% if reminder.pay_url %}Payment is due by the date specified.{% else %}Payment is due by the date specified via EFT &ndash; please use your invoice number as reference.{% endif %} A 48-hour notice is required to reschedule services. Accounts overdue by {{ reminder.fee_days }}+ days incur a {{ reminder.fee_percent }}% late fee. Service pauses after {{ reminder.pause_days }} days overdue.{% endblock %}
+{% block terms %}{% include "frappe_paystack/templates/emails/terms.html" %}{% endblock %}

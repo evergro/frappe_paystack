@@ -25,6 +25,7 @@ from frappe_paystack.utils.customer_emails import (
     queue_payment_request_email,
 )
 from frappe_paystack.utils.notification_settings import is_email_allowed, set_receipt_recipient
+from frappe_paystack.utils.email_text import paystack_date
 from frappe_paystack.utils.customer_kind import commercial_groups, is_commercial
 from frappe_paystack.utils.invoice_emails import (
     get_next_charge_date,
@@ -285,12 +286,12 @@ class TestCardNotice(InvoiceEmailTestCase):
 
     def test_it_names_the_card_the_amount_and_when(self):
         self.assertIn("Visa card ending 4081", self.message)
-        self.assertIn("R1,000.00", self.message)
+        self.assertIn("R1\u00a0000,00", self.message)
         self.assertIn("at 12:00", self.message)
-        self.assertIn(frappe.utils.formatdate(today()), self.message)
+        self.assertIn(paystack_date(today()), self.message)
 
     def test_it_tells_the_customer_what_to_do_about_another_card(self):
-        self.assertIn("different card", self.message)
+        self.assertIn("use another card", self.message)
         self.assertIn("WhatsApp", self.message)
 
     def test_it_has_no_payment_link_and_never_shows_the_authorization_code(self):
@@ -299,10 +300,10 @@ class TestCardNotice(InvoiceEmailTestCase):
 
     def test_it_keeps_the_look_of_the_payment_email(self):
         for expected in (
-            "Invoice Summary",
-            "Services Rendered",
+            "Invoice summary",
+            "What this invoice is for",
             "attached to this email as a PDF",
-            "Terms &amp; Conditions",
+            "Good to know",
         ):
             self.assertIn(expected, self.message)
         self.assertIn("#073b24", self.message)
@@ -343,9 +344,9 @@ class TestPlainInvoice(InvoiceEmailTestCase):
         self.assertEqual(get_backgrounds_without_gradient(self.message), [])
 
     def test_it_asks_for_an_eft_with_the_invoice_number(self):
-        self.assertIn("via EFT", self.message)
-        self.assertIn(self.invoice, self.message)
-        self.assertIn("R1,000.00", self.message)
+        self.assertIn("pay by EFT", self.message)
+        self.assertIn(f"use {self.invoice} as the payment reference", self.message)
+        self.assertIn("R1\u00a0000,00", self.message)
 
     def test_it_has_no_payment_link(self):
         for forbidden in ("Pay Now", "PAY NOW", "paystack-checkout", "Secure Payment", "payment_url"):
@@ -353,8 +354,8 @@ class TestPlainInvoice(InvoiceEmailTestCase):
 
     def test_it_has_the_summary_services_pdf_note_and_contacts(self):
         for expected in (
-            "Invoice Summary",
-            "Services Rendered",
+            "Invoice summary",
+            "What this invoice is for",
             "attached to this email as a PDF",
             "082 925 4447",
         ):
@@ -373,7 +374,7 @@ class TestPlainInvoice(InvoiceEmailTestCase):
         kwargs = sendmail.call_args.kwargs
         self.assertEqual(kwargs["recipients"], base.CUSTOMER_EMAIL)
         self.assertEqual(kwargs["attachments"], [PDF])
-        self.assertEqual(kwargs["subject"], f"Your invoice from {TEST_COMPANY} | {self.invoice}")
+        self.assertEqual(kwargs["subject"], f"Evergro Landscapers: Invoice {self.invoice} for your property")
         self.assertNotIn("paystack-checkout", kwargs["message"])
         self.assertEqual(self.requests_for("Sales Invoice", self.invoice), [])
 
@@ -403,7 +404,7 @@ class TestCardNoticeIsSent(InvoiceEmailTestCase):
 
         kwargs = sendmail.call_args.kwargs
         self.assertEqual(kwargs["attachments"], [PDF])
-        self.assertIn("Automatic Card Payment", kwargs["message"])
+        self.assertIn("Paid by your card", kwargs["message"])
         self.assertEqual(self.requests_for("Sales Invoice", self.invoice), [])
 
 

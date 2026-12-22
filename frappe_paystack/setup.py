@@ -28,6 +28,7 @@ PAYMENT_REQUEST_MESSAGE_FILE = "payment_request_message.html"
 
 # The receipt Notification; created switched off so a site starts sending only when staff enable it.
 RECEIPT_NOTIFICATION = "Payment Received - Thank You"
+RECEIPT_SUBJECT = "Evergro Landscapers: Receipt {{ doc.name }} for your payment"
 RECEIPT_MODES = ("EFT", "Bank Transfer", "Paystack")
 RECEIPT_CONDITION = (
     'doc.payment_type == "Receive" and doc.party_type == "Customer" '
@@ -455,7 +456,7 @@ def ensure_receipt_notification() -> None:
         {
             "doctype": "Notification",
             "name": RECEIPT_NOTIFICATION,
-            "subject": "Payment Received, Thank You | {{ doc.name }}",
+            "subject": RECEIPT_SUBJECT,
             "document_type": "Payment Entry",
             "event": "Submit",
             "channel": "Email",
@@ -469,6 +470,16 @@ def ensure_receipt_notification() -> None:
         }
     )
     notification.insert(ignore_permissions=True)
+
+
+def apply_default_payment_request_message() -> None:
+    """Replace every Paystack account's payment request email with the one this app ships.
+
+    `ensure_payment_request_message` keeps a message staff wrote; run this (bench execute) to replace it."""
+    for account in frappe.get_all(
+        "Payment Gateway Account", filters={"payment_gateway": "Paystack"}, pluck="name", order_by="name"
+    ):
+        frappe.db.set_value("Payment Gateway Account", account, "message", default_payment_request_message())
 
 
 def ensure_payment_request_message() -> None:

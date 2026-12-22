@@ -57,3 +57,4 @@ Switching reminders on in production; deploying; changing who is amended (spec 0
 ## Progress
 
 - 2026-12-22: Spec written. Reproduced on `evergro.local`: with the payment-terms bypass off the day-14 reminder raises "Due / Reference Date cannot be after <posting date>" and the invoice stays as it was; `version-15` HEAD amends it and the second run adds nothing.
+- 2026-12-22: Phase 1 built: `utils/isolation.py`, failure report, pauses always run, email job uses the same helper. Tests added first (fail before, pass after).

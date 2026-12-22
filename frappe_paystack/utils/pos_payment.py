@@ -83,7 +83,7 @@ def send_pos_payment_link(pos_invoice: str, email: str = "") -> dict:
 
     send_recorded_email(
         recipients=[address],
-        subject=_("Payment link for {0}").format(invoice.name),
+        subject=_("Evergro Landscapers: Pay invoice {0}").format(invoice.name),
         message=render_email(invoice, amount, url),
         reference_doctype="POS Invoice",
         reference_name=invoice.name,

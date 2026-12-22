@@ -22,3 +22,4 @@ frappe_paystack.patches.v15_0.receipt_obeys_notification_settings
 frappe_paystack.patches.v15_0.receipt_condition_without_flags
 frappe_paystack.patches.v15_0.backfill_authorization_consent_from_newest_log
 frappe_paystack.patches.v15_0.remove_emoji_from_receipt_subject
+frappe_paystack.patches.v15_0.refresh_email_wording
