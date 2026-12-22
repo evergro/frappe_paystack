@@ -5,6 +5,7 @@ mobile on their primary Contact, and their billing Address.
 The caller checks the session user owns the customer first.
 """
 
+import re
 from typing import Any, Optional
 
 import frappe
@@ -70,12 +71,20 @@ def primary_contact(customer: str) -> Any:
     return contact
 
 
+def is_same_detail(stored: Optional[str], typed: str) -> bool:
+    """A number is one number as 0821234567 and as +27821234567: another app may store it in the long form."""
+    if stored == typed or "@" in typed:
+        return stored == typed
+    stored_digits, typed_digits = (re.sub(r"\D", "", value or "") for value in (stored, typed))
+    return len(typed_digits) >= 9 and stored_digits[-9:] == typed_digits[-9:]
+
+
 def make_primary_row(contact: Any, table: str, field: str, value: str, flag: str) -> None:
     """Mark the row holding value primary, adding it when the contact does not have it yet."""
     for row in contact.get(table):
         row.set(flag, 0)
 
-    row = next((row for row in contact.get(table) if row.get(field) == value), None)
+    row = next((row for row in contact.get(table) if is_same_detail(row.get(field), value)), None)
     if not row:
         row = contact.append(table, {field: value})
     row.set(flag, 1)
