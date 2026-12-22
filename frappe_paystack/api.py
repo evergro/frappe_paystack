@@ -832,6 +832,8 @@ def start_hosted_checkout(reference: str, email: Optional[str] = None) -> str:
     """
     log = payable_log(reference)
     if log.authorization_url:
+        # Touches the log, so the job leaves a link the customer is paying right now
+        frappe.db.set_value(LOG_DOCTYPE, log.name, "authorization_url", log.authorization_url)
         return log.authorization_url
 
     data = log.get_data()
@@ -846,7 +848,7 @@ def start_hosted_checkout(reference: str, email: Optional[str] = None) -> str:
         payment_log=log.name,
     )
 
-    log.db_set("authorization_url", url, update_modified=False)
+    log.db_set("authorization_url", url)
     return url
 
 

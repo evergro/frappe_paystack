@@ -8,9 +8,11 @@ import frappe
 import requests
 from frappe.utils import add_days, add_to_date, now_datetime, today
 
+from frappe_paystack.api import make_payment_link
 from frappe_paystack.tests.factories import TEST_COMPANY
 from frappe_paystack.tests.test_subscription import SubscriptionTestCase
 from frappe_paystack.utils import overdue_collection, subscription
+from frappe_paystack.utils.attempts import start_attempt
 
 PAYMENT_LOG = "Paystack Payment Log"
 SALES_INVOICE = "Sales Invoice"
@@ -239,3 +241,46 @@ class TestEveryInvoice(ChargingTestCase):
         self.assertEqual(enqueue.call_args.kwargs["queue"], "long")
         self.assertGreaterEqual(enqueue.call_args.kwargs["timeout"], 3600)
         self.assertTrue(enqueue.call_args.kwargs["deduplicate"])
+
+
+class TestPendingLinks(ChargingTestCase):
+    def open_link(self) -> str:
+        url = make_payment_link(frappe.get_doc(SALES_INVOICE, self.invoice))
+        frappe.db.commit()
+        return url.rsplit("/", 1)[-1]
+
+    def test_an_unused_old_link_does_not_stop_the_card(self):
+        self.open_link()
+        self.a_day_passes()
+
+        self.run_job()
+
+        self.assertEqual(self.paystack.captures, 1)
+        self.assertEqual(len(self.logs()), 1)
+
+    def test_a_new_link_is_left_to_the_customer(self):
+        self.open_link()
+
+        self.run_job()
+
+        self.assertEqual(self.paystack.requests, [])
+
+    def test_an_old_link_being_paid_now_is_left_to_the_customer(self):
+        link = self.open_link()
+        self.a_day_passes()
+        start_attempt(frappe.get_doc(PAYMENT_LOG, link))
+        frappe.db.commit()
+
+        self.run_job()
+
+        self.assertEqual(self.paystack.requests, [])
+
+    def test_an_abandoned_attempt_is_charged_under_a_new_reference(self):
+        link = self.open_link()
+        frappe.db.set_value(PAYMENT_LOG, link, "payment_reference", link)
+        self.paystack.transactions[link] = {"status": "abandoned"}
+        self.a_day_passes()
+
+        self.run_job()
+
+        self.assertEqual(self.paystack.requests, [f"{link}-2"])

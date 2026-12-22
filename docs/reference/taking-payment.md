@@ -140,7 +140,7 @@ Recurring consent is stored on the saved card (**Paystack Customer Authorization
 The job skips:
 
 - an invoice no ERPNext Subscription raised,
-- an invoice that already has a Paystack collection open or settled,
+- an invoice that is paid or being charged through Paystack, or whose pay link was made or used in the last hour (an older unused link does not stop the card),
 - an invoice whose due date has not come, or is older than the look-back window,
 - a customer with no usable card on file that has recurring consent,
 - a customer in a Commercial Customer Group.

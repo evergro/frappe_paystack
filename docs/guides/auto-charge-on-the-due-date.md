@@ -37,7 +37,7 @@ A job runs every day at 12:00 site time. It runs after ERPNext has raised the da
 The job skips an invoice when:
 
 - no ERPNext Subscription raised it (but see overdue invoices below),
-- a Paystack collection is already open or settled on it,
+- it is paid or being charged through Paystack, or its pay link was made or used in the last hour (an older unused link does not stop the card),
 - its due date has not come, or is older than the look-back window,
 - the customer has no usable card with recurring consent,
 - the customer is in a Commercial Customer Group.

@@ -51,4 +51,5 @@ A cap on retries of a declined card; deploying.
 
 ## Progress
 
+- 2026-12-22: Phase 2 built. The subscription pass treated any Pending log as a claim, and `utils/stale_links.py` removes a log only when its document is paid or cancelled or its request closed, so an unused pay link stopped the card for good. Both passes now use `is_collection_claimed`; opening the checkout touches the log.
 - 2026-12-22: Phase 1 built. Tests fail on the old code, including two charges from two runs at once and a lost record when the process dies.

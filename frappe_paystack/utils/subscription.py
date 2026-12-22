@@ -17,7 +17,7 @@ from frappe_paystack.frappe_paystack.doctype.paystack_customer_authorization imp
 )
 from frappe_paystack.utils import log_error_for
 from frappe_paystack.utils.attempts import PaymentInProgress
-from frappe_paystack.utils.card_charge import resolve_unanswered_charges
+from frappe_paystack.utils.card_charge import is_collection_claimed, resolve_unanswered_charges
 from frappe_paystack.utils.customer_kind import is_commercial
 
 SALES_INVOICE = "Sales Invoice"
@@ -26,16 +26,6 @@ GATEWAY_DOCTYPE = "Paystack Gateway Setting"
 
 # Submitted invoice statuses that still owe money.
 COLLECTABLE_STATUSES = ("Unpaid", "Overdue", "Partly Paid")
-
-# Payment Log statuses that mean a collection is in flight or settled.
-CLAIMED_LOG_STATUSES = (
-    "Pending",
-    "Processed",
-    "Needs Attention",
-    "Completed",
-    "Partially Refunded",
-    "Refunded",
-)
 
 # Days after its due date an invoice is still retried, when the gateway setting is empty.
 DEFAULT_LOOKBACK_DAYS = 60
@@ -83,17 +73,8 @@ def collectable_invoices(company: str) -> list:
 
 
 def has_open_collection(invoice: str) -> bool:
-    """Report whether this invoice already has a collection in flight or settled."""
-    return bool(
-        frappe.db.exists(
-            PAYMENT_LOG,
-            {
-                "linked_doctype": SALES_INVOICE,
-                "linked_docname": invoice,
-                "status": ["in", list(CLAIMED_LOG_STATUSES)],
-            },
-        )
-    )
+    """Report whether this invoice already has a collection in flight or settled, or a pay link in use."""
+    return is_collection_claimed(SALES_INVOICE, invoice)
 
 
 def collectable_card(invoice: Any) -> Optional[str]:
