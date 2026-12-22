@@ -14,11 +14,11 @@
 {% block notice %}
             <!-- CARD NOTICE -->
             <tr>
-              <td style="padding: 0 40px 25px 40px;">
+              <td class="paystack-gutter" style="padding: 0 40px 25px 40px;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #fff9d9; background-image: linear-gradient(#fff9d9, #fff9d9); border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
+                      <td class="paystack-box" style="background-color: #fff9d9; background-image: linear-gradient(#fff9d9, #fff9d9); border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
                         <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">Paid by your card</h2>
                         <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 12px 0;">Your {{ card_description }} will be charged <strong>{{ paystack_money(amount_due) }}</strong> on <strong>{{ charge_date }} at {{ charge_time }}</strong>.</p>
                         <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 0;">Want us to use another card, or have a question about this charge? Tell us before then, using the details below.</p>

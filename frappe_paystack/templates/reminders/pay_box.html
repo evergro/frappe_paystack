@@ -1,11 +1,11 @@
 {# The late fee and how to pay, shared by the three reminders #}
 {% if reminder.fee %}
             <tr>
-              <td style="padding: 0 40px 25px 40px;">
+              <td class="paystack-gutter" style="padding: 0 40px 25px 40px;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #fdecea; background-image: linear-gradient(#fdecea, #fdecea); border-left: 5px solid #d32f2f; padding: 15px 20px; border-radius: 0 8px 8px 0;">
+                      <td class="paystack-box" style="background-color: #fdecea; background-image: linear-gradient(#fdecea, #fdecea); border-left: 5px solid #d32f2f; padding: 15px 20px; border-radius: 0 8px 8px 0;">
                         <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0;"><strong>Late fee ({{ reminder.fee_percent }}%):</strong> {{ paystack_money(reminder.fee) }}<br /><strong>Total to pay:</strong> {{ paystack_money(reminder.payable_amount) }}</p>
                       </td>
                     </tr>
@@ -15,11 +15,11 @@
             </tr>
 {% endif %}
             <tr>
-              <td style="padding: 0 40px 25px 40px;">
+              <td class="paystack-gutter" style="padding: 0 40px 25px 40px;">
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr>
-                      <td style="background-color: #fff9d9; background-image: linear-gradient(#fff9d9, #fff9d9); border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
+                      <td class="paystack-box" style="background-color: #fff9d9; background-image: linear-gradient(#fff9d9, #fff9d9); border: 2px solid #e5d403; padding: 25px 20px; border-radius: 10px; text-align: center;">
 {% if reminder.pay_url %}
                         <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">Pay now</h2>
                         <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 20px 0;">Pay {{ paystack_money(reminder.payable_amount) }} by card with Paystack.</p>
