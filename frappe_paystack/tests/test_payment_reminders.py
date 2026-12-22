@@ -178,6 +178,22 @@ class TestReminderLevels(ReminderTestCase):
             self.invoice, reminders.get_due_invoices(TEST_COMPANY, self.settings())
         )
 
+    def test_older_invoices_never_crowd_out_a_newly_overdue_one(self):
+        older = frappe.copy_doc(frappe.get_doc("Sales Invoice", self.invoice))
+        older.insert(ignore_permissions=True)
+        older.reload()
+        older.submit()
+        self.addCleanup(cleanup_doc, "Sales Invoice", older.name)
+        frappe.db.set_value("Sales Invoice", older.name, "due_date", add_days(today(), -30))
+        self.make_overdue(3)
+
+        # A limit of 1 stands for the run's old limit of 50
+        with patch.object(reminders, "COLLECTION_LIMIT", 1, create=True):
+            due = reminders.get_due_invoices(TEST_COMPANY, self.settings())
+
+        self.assertIn(older.name, due)
+        self.assertIn(self.invoice, due)
+
     def test_a_paid_invoice_is_not_due(self):
         self.make_overdue(3)
         frappe.db.set_value(
