@@ -3,12 +3,12 @@
 {% set doc = reminder.invoice %}
 {% set payable_amount = reminder.payable_amount %}
 
-{% block title %}Invoice {{ doc.name }}{% endblock %}
+{% block title %}Invoice <span style="white-space: nowrap; font-size: 22px;">{{ doc.name }}</span>{% endblock %}
 
 {% block intro %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Invoice {{ reminder.replaces or doc.name }} is now {{ reminder.overdue_days }} days overdue, so we have added a late fee of {{ reminder.fee_percent }}%, which is {{ paystack_money(reminder.fee) }}. Please pay as soon as you can. Visits go on hold when an invoice is {{ reminder.pause_days }} days overdue.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Invoice <span style="white-space: nowrap;">{{ reminder.replaces or doc.name }}</span> is now {{ reminder.overdue_days }} days overdue, so we have added a late fee of {{ reminder.fee_percent }}%, which is {{ paystack_money(reminder.fee) }}. Please pay as soon as you can. Visits go on hold when an invoice is {{ reminder.pause_days }} days overdue.</p>
 {% if reminder.replaces %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">The fee is on a new invoice, {{ doc.name }}, which replaces {{ reminder.replaces }}. Please pay {{ doc.name }} and not {{ reminder.replaces }}.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">The fee is on a new invoice, <span style="white-space: nowrap;">{{ doc.name }}</span>, which replaces <span style="white-space: nowrap;">{{ reminder.replaces }}</span>. Please pay <span style="white-space: nowrap;">{{ doc.name }}</span> and not <span style="white-space: nowrap;">{{ reminder.replaces }}</span>.</p>
 {% endif %}
 {% endblock %}
 

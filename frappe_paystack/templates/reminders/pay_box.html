@@ -27,7 +27,7 @@
                         <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 18px 0 0 0;">If you have already paid, thank you, and please ignore this email.</p>
 {% else %}
                         <h2 style="color: #073b24; font-size: 18px; font-weight: bold; margin: 0 0 12px 0;">Pay by EFT</h2>
-                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 12px 0;">Please pay <strong>{{ paystack_money(reminder.payable_amount) }}</strong> by EFT and use <strong>{{ doc.name }}</strong> as the payment reference.</p>
+                        <p style="color: #333333; font-size: 14px; line-height: 1.7; margin: 0 0 12px 0;">Please pay <strong>{{ paystack_money(reminder.payable_amount) }}</strong> by EFT and use <strong><span style="white-space: nowrap;">{{ doc.name }}</span></strong> as the payment reference.</p>
                         <p style="color: #666666; font-size: 12px; line-height: 1.6; margin: 0;">If you have already paid, thank you, and please ignore this email.</p>
 {% endif %}
                       </td>

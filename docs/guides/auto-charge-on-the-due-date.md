@@ -48,7 +48,7 @@ The job skips an invoice when:
 
 When the subscription invoice is submitted, the customer gets the invoice email with the PDF but no **Pay now** button. A box says their card will be charged the invoice amount on the due date at 12:00, and to contact the office first to use another card or ask a question.
 
-<img src="../images/guides/email-card-notice-light.webp" alt="The invoice email a subscriber gets: Evergro header, an invoice summary with the invoice number, subscription and amount R800.00, a yellow Automatic Card Payment box saying their Visa card ending 4081 will be charged R800.00 on the due date at 12:00, a note that the invoice PDF is attached, and the terms">
+<img src="../images/guides/email-card-notice-light.webp" alt="The invoice email of a customer with a saved card: Evergro header, an invoice summary with the number, date, R650,00 still to pay and the due date, the lines of the invoice, a yellow box saying the Visa card ending 4242 will be charged R650,00 on Friday 1 January at 06:00, a note that the invoice PDF is attached, contact details and the terms">
 
 After the charge settles, the customer can get the payment receipt. See [Customer emails and the payment message](customer-emails-and-the-payment-message.md). The card's authorization code never appears in any email.
 

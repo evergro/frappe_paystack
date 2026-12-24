@@ -62,19 +62,19 @@
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Invoice number:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ doc.name }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; white-space: nowrap;">{{ doc.name }}</td>
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Invoice date:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ paystack_date(doc.get("posting_date") or doc.transaction_date) }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; white-space: nowrap;">{{ paystack_date(doc.get("posting_date") or doc.transaction_date) }}</td>
                             </tr>
                             <tr>
                               <td style="padding: 12px 0 8px 0; color: #333333; font-size: 14px; border-top: 1px dashed #cccccc;"><strong>Still to pay:</strong></td>
-                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc;">{{ paystack_money(amount_due) }}</td>
+                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc; white-space: nowrap;">{{ paystack_money(amount_due) }}</td>
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px;"><strong>Due:</strong></td>
-                              <td style="padding: 8px 0; color: #d32f2f; font-size: 14px; font-weight: bold;">{{ paystack_date(doc.get("due_date") or doc.delivery_date) }}</td>
+                              <td style="padding: 8px 0; color: #d32f2f; font-size: 14px; font-weight: bold; white-space: nowrap;">{{ paystack_date(doc.get("due_date") or doc.delivery_date) }}</td>
                             </tr>
                           </tbody>
                         </table>
@@ -94,24 +94,24 @@
                 <table border="0" width="100%" cellspacing="0" cellpadding="0">
                   <tbody>
                     <tr style="background-color: #f9f9f9; background-image: linear-gradient(#f9f9f9, #f9f9f9); border-bottom: 2px solid #073b24;">
-                      <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Item</td>
-                      <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; text-align: right;">Amount</td>
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap;">Item</td>
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; text-align: right; white-space: nowrap;">Amount</td>
                     </tr>
                     {% for item in paystack_invoice_lines(doc) %}
                     <tr style="border-bottom: 1px solid #dddddd;">
                       <td style="padding: 12px 15px; color: #333333; font-size: 14px;">{{ item.item_name }}</td>
-                      <td style="padding: 12px 15px; color: #333333; font-size: 14px; text-align: right;">{{ paystack_money(item.amount) }}</td>
+                      <td style="padding: 12px 15px; color: #333333; font-size: 14px; text-align: right; white-space: nowrap;">{{ paystack_money(item.amount) }}</td>
                     </tr>
                     {% endfor %}
                     {% if (doc.discount_amount or 0) > 0 %}
                     <tr style="border-bottom: 1px solid #dddddd;">
                       <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px;">Discount</td>
-                      <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px; text-align: right;">-{{ paystack_money(doc.discount_amount) }}</td>
+                      <td style="padding: 12px 15px; color: #2e7d32; font-size: 14px; text-align: right; white-space: nowrap;">-{{ paystack_money(doc.discount_amount) }}</td>
                     </tr>
                     {% endif %}
                     <tr style="background-color: #f0f7ee; background-image: linear-gradient(#f0f7ee, #f0f7ee);">
                       <td style="padding: 12px 15px; color: #073b24; font-size: 14px; font-weight: bold;">TOTAL</td>
-                      <td style="padding: 12px 15px; color: #073b24; font-size: 18px; font-weight: bold; text-align: right;">{{ paystack_money(doc.grand_total) }}</td>
+                      <td style="padding: 12px 15px; color: #073b24; font-size: 18px; font-weight: bold; text-align: right; white-space: nowrap;">{{ paystack_money(doc.grand_total) }}</td>
                     </tr>
                   </tbody>
                 </table>

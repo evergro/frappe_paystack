@@ -7,7 +7,7 @@
 {% extends "frappe_paystack/templates/emails/invoice_layout.html" %}
 
 {% block intro %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Here is your invoice {{ doc.name }} for {{ paystack_money(amount_due) }}. It is attached as a PDF, and the lines are below.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Here is your invoice <span style="white-space: nowrap;">{{ doc.name }}</span> for {{ paystack_money(amount_due) }}. It is attached as a PDF, and the lines are below.</p>
 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">There is nothing to pay by hand: we will charge your card.</p>
 {% endblock %}
 

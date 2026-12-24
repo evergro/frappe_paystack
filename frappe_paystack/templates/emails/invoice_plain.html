@@ -6,8 +6,8 @@
 {% extends "frappe_paystack/templates/emails/invoice_layout.html" %}
 
 {% block intro %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Here is your invoice {{ doc.name }} for {{ paystack_money(amount_due) }}, due {{ paystack_date(doc.due_date) }}. It is attached as a PDF, and the lines are below.</p>
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Please pay by EFT and use {{ doc.name }} as the payment reference.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Here is your invoice <span style="white-space: nowrap;">{{ doc.name }}</span> for {{ paystack_money(amount_due) }}, due {{ paystack_date(doc.due_date) }}. It is attached as a PDF, and the lines are below.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Please pay by EFT and use <span style="white-space: nowrap;">{{ doc.name }}</span> as the payment reference.</p>
 {% endblock %}
 
 {% block terms %}{% include "frappe_paystack/templates/emails/terms.html" %}{% endblock %}

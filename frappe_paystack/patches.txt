@@ -24,3 +24,4 @@ frappe_paystack.patches.v15_0.backfill_authorization_consent_from_newest_log
 frappe_paystack.patches.v15_0.remove_emoji_from_receipt_subject
 frappe_paystack.patches.v15_0.refresh_email_wording
 frappe_paystack.patches.v15_0.refresh_email_layout
+frappe_paystack.patches.v15_0.refresh_email_numbers

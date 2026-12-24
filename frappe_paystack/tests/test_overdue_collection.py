@@ -3,8 +3,7 @@
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import getdate
-from frappe.utils import add_days, now_datetime, today
+from frappe.utils import add_days, getdate, now_datetime, strip_html, today
 
 from frappe_paystack.tests.factories import TEST_COMPANY, PaymentLogFactory, cleanup_doc
 from frappe_paystack.tests.test_invoice_emails import InvoiceEmailTestCase
@@ -147,7 +146,7 @@ class TestOverdueCollection(InvoiceEmailTestCase):
                 overdue.send_overdue_notice(frappe.get_doc(doctype, name))
             html = mail.call_args.kwargs["message"]
 
-            self.assertIn(f"Your {word} {name} is overdue", html)
+            self.assertIn(f"Your {word} {name} is overdue", strip_html(html))
             self.assertIn("at 12:00", html)
             self.assertNotIn("Pay Now", html)
             self.assertEqual(overdue.get_notice_date(doctype, name), getdate(today()))

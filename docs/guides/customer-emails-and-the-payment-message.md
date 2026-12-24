@@ -45,7 +45,7 @@ The Payment Request's **Message** field shows the template with its Jinja, becau
   <img src="../images/guides/payment-request-form-light.webp" alt="A Payment Request in Desk with the status Initiated, the Payment Entry and Payment Order connections, the mode of payment Paystack, the customer, and the reference to the Sales Invoice it bills">
 </picture>
 
-<img src="../images/guides/email-payment-link-light.webp" alt="The pay-link email as a customer sees it: Evergro header, an invoice summary with number, date, amount due R450.00 and due date, the Services Rendered table, a yellow Secure Payment box with a PAY NOW button, a note that the PDF is attached, contact details and the payment terms">
+<img src="../images/guides/email-payment-link-light.webp" alt="The pay-link email as a customer sees it: Evergro header, an invoice summary with the number, date, R650,00 still to pay and the due date, the lines of the invoice, a yellow box with a green Pay now button, a note that the PDF is attached, contact details and the terms">
 
 Emails are drawn in light colours only, so there is no dark picture.
 
@@ -92,7 +92,7 @@ The **Notification** called **Payment Received - Thank You** emails the customer
 - It goes to the payment's **Contact Email**. A payment without one gets no receipt.
 - Every Paystack payment carries the Paystack mode of payment, so webhook, reopened-link and reconciliation bookings all get a receipt.
 
-<img src="../images/guides/email-receipt-light.webp" alt="The receipt email a customer gets after paying: a Payment Received heading, a receipt summary with the receipt number, date, payment method EFT, the sales invoice and the amount received, a Leave a Google review button, and the contact details">
+<img src="../images/guides/email-receipt-light.webp" alt="The receipt email a customer gets after paying: a Your receipt heading, a receipt summary with the receipt number, date, Paystack as the way paid, the invoice and R650,00 received, and the contact details">
 
 A customer who switched off **Invoices and payments** in the portal's notification settings does not get the receipt. The invoice email and the card notice are always sent.
 

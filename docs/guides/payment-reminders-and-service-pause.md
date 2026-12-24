@@ -58,7 +58,7 @@ Open **Dunning**. Each reminder is a row. A Dunning shows the customer, and for 
 
 An email with the subject `Reminder: invoice <number> is overdue | <company>`, `Second reminder: ...` or, on the third, `Final reminder: invoice <number> is overdue and a late fee applies | <company>`. The third one shows the invoice, the late fee, the total to pay and a **Pay now** button for the total.
 
-<img src="../images/guides/email-reminder-light.webp" alt="The final reminder email: a message that the invoice is now 15 days overdue so a late fee of 10% has been added and service pauses at 14 days, the invoice summary with an amount due of R880.00, the Services Rendered table, a red box showing Late fee 10% R80.00 and Total to pay R880.00, and a Secure Payment box with a PAY NOW button">
+<img src="../images/guides/email-reminder-light.webp" alt="The final reminder email: a message that the invoice is now 14 days overdue so a late fee of 10% was added and a new invoice replaces the old one, the invoice summary with R715,00 still to pay, the lines of the invoice, a red box showing the late fee R65,00 and the total R715,00, and a yellow box with a green Pay now button">
 
 ## 5. Service Paused
 

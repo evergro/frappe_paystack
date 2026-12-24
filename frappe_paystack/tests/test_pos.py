@@ -4,7 +4,6 @@ from unittest.mock import patch
 
 import frappe
 from frappe.integrations.utils import create_request_log
-from frappe.utils import fmt_money
 
 from frappe_paystack.api import notify_pos_payment
 from frappe_paystack.frappe_paystack.doctype.paystack_payment_log.paystack_payment_log import (
@@ -28,6 +27,7 @@ from frappe_paystack.tests.factories import (
 )
 from frappe_paystack.tests.test_base import PaystackTestCase
 from frappe_paystack.utils import SUPPORTED_CURRENCIES
+from frappe_paystack.utils.email_text import paystack_money
 from frappe_paystack.utils.pos_payment import (
     build_payment_log,
     notify_pos_link_paid,
@@ -553,7 +553,18 @@ class TestRenderEmail(PosInvoiceTestCase):
         html = render_email(self.invoice, 1000, "https://example.com/pay/LOG-1")
 
         self.assertIn("https://example.com/pay/LOG-1", html)
-        self.assertIn(fmt_money(1000, currency=self.invoice.currency), html)
+        self.assertIn(paystack_money(1000, self.invoice.currency), html)
+
+    def test_rand_reads_as_in_every_other_email(self) -> None:
+        """A rand invoice shows R650,00 on each line and the total, and the brand green button."""
+        invoice = frappe.get_doc(self.invoice.as_dict())
+        invoice.currency = "ZAR"
+        invoice.items[0].amount = 650
+        html = render_email(invoice, 12345.67, "https://example.com/pay/LOG-1")
+
+        self.assertIn(paystack_money(650), html)
+        self.assertIn(paystack_money(12345.67), html)
+        self.assertIn("background-color: #073b24", html)
 
     def test_items_are_listed(self) -> None:
         """Each item line and the invoice name appear in the email."""
