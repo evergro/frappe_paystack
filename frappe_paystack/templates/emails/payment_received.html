@@ -58,11 +58,11 @@
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Receipt number:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ doc.name }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; white-space: nowrap;">{{ doc.name }}</td>
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Date:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ paystack_date(doc.posting_date) }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; white-space: nowrap;">{{ paystack_date(doc.posting_date) }}</td>
                             </tr>
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>Paid by:</strong></td>
@@ -71,12 +71,12 @@
                             {% for ref in doc.references %}
                             <tr>
                               <td style="padding: 8px 0; color: #333333; font-size: 14px; width: 48%;"><strong>{{ {"Sales Invoice": "Invoice", "Sales Order": "Order"}.get(ref.reference_doctype, "For") }}:</strong></td>
-                              <td style="padding: 8px 0; color: #333333; font-size: 14px;">{{ ref.reference_name }}</td>
+                              <td style="padding: 8px 0; color: #333333; font-size: 14px; white-space: nowrap;">{{ ref.reference_name }}</td>
                             </tr>
                             {% endfor %}
                             <tr>
                               <td style="padding: 12px 0 8px 0; color: #333333; font-size: 14px; border-top: 1px dashed #cccccc;"><strong>Amount received:</strong></td>
-                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc;">{{ paystack_money(doc.paid_amount, doc.paid_from_account_currency) }}</td>
+                              <td style="padding: 12px 0 8px 0; color: #073b24; font-size: 20px; font-weight: bold; border-top: 1px dashed #cccccc; white-space: nowrap;">{{ paystack_money(doc.paid_amount, doc.paid_from_account_currency) }}</td>
                             </tr>
                           </tbody>
                         </table>

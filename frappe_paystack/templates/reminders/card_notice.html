@@ -3,7 +3,7 @@
 {% set payable_amount = reminder.payable_amount %}
 
 {% block intro %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your {{ "order" if doc.doctype == "Sales Order" else "invoice" }} {{ doc.name }} is overdue. As you agreed when you saved your card, we will charge it, so there is nothing to pay by hand.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your {{ "order" if doc.doctype == "Sales Order" else "invoice" }} <span style="white-space: nowrap;">{{ doc.name }}</span> is overdue. As you agreed when you saved your card, we will charge it, so there is nothing to pay by hand.</p>
 <p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">Your {{ reminder.card }} will be charged <strong>{{ paystack_money(reminder.payable_amount) }}</strong> on <strong>{{ reminder.charge_date }} at {{ reminder.charge_time }}</strong>. Want us to use another card, or have a question about this charge? Tell us before then.</p>
 {% endblock %}
 

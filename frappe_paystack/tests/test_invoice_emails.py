@@ -345,7 +345,8 @@ class TestPlainInvoice(InvoiceEmailTestCase):
 
     def test_it_asks_for_an_eft_with_the_invoice_number(self):
         self.assertIn("pay by EFT", self.message)
-        self.assertIn(f"use {self.invoice} as the payment reference", self.message)
+        number = f'<span style="white-space: nowrap;">{self.invoice}</span>'
+        self.assertIn(f"use {number} as the payment reference", self.message)
         self.assertIn("R1\u00a0000,00", self.message)
 
     def test_it_has_no_payment_link(self):

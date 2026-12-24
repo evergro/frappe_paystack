@@ -9,6 +9,7 @@ from frappe import _
 from frappe.utils import flt, get_url
 
 from frappe_paystack.utils import resolve_paystack_settings
+from frappe_paystack.utils.email_text import paystack_money
 from frappe_paystack.utils.recorded_email import send_recorded_email
 
 MODE_OF_PAYMENT = "Paystack"
@@ -60,7 +61,7 @@ def render_email(invoice, amount: float, url: str) -> str:
         "frappe_paystack/templates/emails/pos_payment_link.html",
         {
             "invoice": invoice,
-            "amount": frappe.utils.fmt_money(amount, currency=invoice.currency),
+            "amount": paystack_money(amount, invoice.currency),
             "url": url,
             "items": invoice.items,
         },

@@ -3,10 +3,10 @@
 {% set doc = reminder.invoice %}
 {% set payable_amount = reminder.payable_amount %}
 
-{% block title %}Invoice {{ doc.name }}{% endblock %}
+{% block title %}Invoice <span style="white-space: nowrap; font-size: 22px;">{{ doc.name }}</span>{% endblock %}
 
 {% block intro %}
-<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">A friendly reminder: invoice {{ doc.name }} for {{ paystack_money(payable_amount) }} was due on {{ paystack_date(doc.due_date) }} and is now {{ reminder.overdue_days }} days overdue. If you have already paid, thank you, and please ignore this email.</p>
+<p style="color: #333333; font-size: 15px; line-height: 1.7; margin: 0 0 20px 0;">A friendly reminder: invoice <span style="white-space: nowrap;">{{ doc.name }}</span> for {{ paystack_money(payable_amount) }} was due on {{ paystack_date(doc.due_date) }} and is now {{ reminder.overdue_days }} days overdue. If you have already paid, thank you, and please ignore this email.</p>
 {% endblock %}
 
 {% block notice %}{% include "frappe_paystack/templates/reminders/pay_box.html" %}{% endblock %}
